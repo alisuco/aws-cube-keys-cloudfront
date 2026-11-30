@@ -1,20 +1,36 @@
 # AGENTS.md
 
-## Layout and verification
-- No root package manifest, CI, or lint/test command; `README.md` documents the target architecture and `PLANO.md` tracks progress. `frontend/` is plain static HTML/CSS/JS with no build step; `infra/` is the only npm project (AWS CDK TypeScript). Run npm/CDK commands from `infra/`.
-- `frontend/assets/js/app.js` is loaded from every page; page-specific behavior is selected by DOM ids and all `init*` functions run on `DOMContentLoaded`. Keep `index.html` asset paths (`assets/...`) and `pages/*.html` paths (`../assets/...`) consistent.
+## Objetivo deste fork
 
-## Frontend/data contract
-- `app.js` calls only root-relative `/api/...` endpoints: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`, `GET /api/orders/:id`. It never fetches `frontend/data/products.json`; the `products.json via fetch` note in `pages/como-fiz.html` is stale. Static-only hosting or `file://` will not populate the catalog.
-- Cart is `localStorage['cube_keys_cart']`; checkout sends only product ids and expects the server to own prices/keys. Don't make client-side prices authoritative.
-- Checkout is async: `POST /api/orders` returns `orderId`/`PENDING`; UI polls `GET /api/orders/{id}` every 2s, max 20 attempts.
+Cópia de `alisuco/aws-cube-keys` (remote `upstream`) para estudar **CloudFront**. O projeto original continua publicado no GitHub Pages; aqui o front é servido por **S3 privado + CloudFront**.
+
+O backend é **reutilizado** da API já implantada (`https://c6v6pgmlu0.execute-api.us-east-1.amazonaws.com`). **Não implantar `InfraStack` a partir deste fork**: isso criaria tabelas, Lambdas e uma segunda regra `OrderCreated` no barramento `default`, duplicando o processamento dos pedidos do original.
+
+## Layout e verificação
+
+- Não há manifest, CI, lint ou teste na raiz; `README.md` documenta a arquitetura e `PLANO.md` acompanha o progresso.
+- `frontend/` é estático (HTML/CSS/JS puro, sem build). `infra/` é o único projeto npm (AWS CDK em TypeScript). Rodar comandos npm/CDK de dentro de `infra/`.
+- `infra/bin/infra.ts` instancia **somente `CloudFrontStack`**. A classe `InfraStack` permanece em `infra/lib/infra-stack.ts` como referência do backend e para os testes, mas não é sintetizada nem implantada por este app.
+- `frontend/assets/js/app.js` é carregado em todas as páginas; o comportamento por página é escolhido por ids do DOM e as funções `init*` rodam no `DOMContentLoaded`. Manter os caminhos relativos consistentes (`assets/...` em `index.html`, `../assets/...` em `pages/*.html`).
+- De `infra/`: `npm ci`, `npm run build` (tsc), `npm test`, `npx cdk synth`, `npx cdk diff`. Foco em um teste: `npm test -- --runTestsByPath test/infra.test.ts`.
+- `npx cdk deploy` altera uma conta AWS real; pedir autorização antes.
+
+## Contrato front/API
+
+- `app.js` chama apenas endpoints root-relative `/api/...`: `GET /api/products`, `GET /api/products/:id`, `POST /api/orders`, `GET /api/orders/:id`.
+- Neste fork, `frontend/assets/js/config.js` define `window.CUBE_API_BASE_URL = window.location.origin`. Assim o navegador chama `/api/...` na mesma origem do CloudFront, e o behavior `/api/*` encaminha à API Gateway. Não depender de CORS nem de `file://`.
+- O carrinho fica em `localStorage['cube_keys_cart']`; o checkout envia somente ids de produto e o servidor é dono de preços e chaves. Não tornar preço do cliente autoritativo.
+- Checkout é assíncrono: `POST /api/orders` devolve `orderId`/`PENDING`; a UI consulta `GET /api/orders/{id}` a cada 2s, no máximo 20 tentativas.
 
 ## Infra/CDK
-- `infra/bin/infra.ts` creates `InfraStack` from `infra/lib/infra-stack.ts`; `cdk.json` app runs `npx tsc && npx tsx bin/infra.ts`, so CDK commands already type-check (`tsconfig.json` has `noEmit`).
-- `InfraStack` is still boilerplate with no resources; synth output contains only `CDKMetadata`. Don't assume the CloudFront/API Gateway/Lambda/S3 architecture described in frontend comments exists in CDK code.
-- From `infra/`: `npm install`, `npm run build` (tsc), `npm test`, `npx cdk synth`, `npx cdk diff`. Focus one test: `npm test -- --runTestsByPath test/infra.test.ts`; current test is a placeholder with no assertions.
-- The stack has no `env`, so account/region-dependent constructs/context lookups won't work until `env` is set in `bin/infra.ts`. `npx cdk deploy` changes a real AWS account; ask first.
-- Follow `infra/AGENTS.md` for the CDK construct-doc workflow; its `find/grep/sed` examples assume Unix, so translate them for PowerShell here.
 
-## Generated files
-- `node_modules/`, `.env`, `infra/cdk.out/`, and generated `infra/**/*.js`/`*.d.ts` are ignored; `infra/jest.config.js` is the intentional JS exception. Don't hand-edit `cdk.out/`.
+- `CloudFrontStack` (`infra/lib/cloudfront-stack.ts`) cria: bucket S3 privado (`BLOCK_ALL`), origem S3 com **OAC** (`S3BucketOrigin.withOriginAccessControl`), `Distribution` com `defaultRootObject: 'index.html'`, behavior padrão para o bucket e behavior `/api/*` para um `HttpOrigin` apontando à API implantada.
+- O behavior `/api/*` usa `CACHING_DISABLED`, `ALLOW_ALL`, `CACHE_GET_HEAD` e `ALL_VIEWER_EXCEPT_HOST_HEADER` para repassar método, headers, query string e body sem repassar o Host do CloudFront.
+- `BucketDeployment` publica `frontend/` no bucket e invalida `/*` na distribution após cada deploy.
+- A URL da API vem do contexto `apiBaseUrl` em `infra/cdk.json`; pode ser sobrescrita com `npx cdk synth -c apiBaseUrl=https://...`.
+- Seguir o workflow de documentação de `infra/AGENTS.md` antes de escrever constructs (comandos Unix lá precisam ser traduzidos para PowerShell).
+- O stack não define `env`; isso é suficiente para S3/CloudFront, mas context lookups dependentes de conta/região exigiriam `env` em `bin/infra.ts`.
+
+## Arquivos gerados
+
+- `node_modules/`, `.env`, `infra/cdk.out/` e `infra/**/*.js`/`*.d.ts` gerados são ignorados; `infra/jest.config.js` é a exceção JS intencional. Não editar `cdk.out/` manualmente.

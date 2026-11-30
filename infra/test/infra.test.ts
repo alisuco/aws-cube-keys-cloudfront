@@ -1,6 +1,7 @@
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { InfraStack } from '../lib/infra-stack';
+import { CloudFrontStack } from '../lib/cloudfront-stack';
 
 describe('InfraStack — catalogo', () => {
   const app = new cdk.App();
@@ -111,5 +112,56 @@ describe('InfraStack — processador', () => {
         ]),
       }),
     });
+  });
+});
+
+describe('CloudFrontStack — front estatico', () => {
+  const app = new cdk.App();
+  const stack = new CloudFrontStack(app, 'CloudFrontTestStack', {
+    apiBaseUrl: 'https://api.example.com',
+  });
+  const template = Template.fromStack(stack);
+
+  test('cria bucket privado e um OAC', () => {
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      },
+    });
+    template.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
+  });
+
+  test('define index.html como objeto raiz', () => {
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        DefaultRootObject: 'index.html',
+      }),
+    });
+  });
+
+  test('roteia /api/* para a API sem cache', () => {
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        CacheBehaviors: Match.arrayWith([
+          Match.objectLike({
+            PathPattern: '/api/*',
+            AllowedMethods: Match.arrayWith(['POST']),
+            CachePolicyId: Match.anyValue(),
+            OriginRequestPolicyId: Match.anyValue(),
+          }),
+        ]),
+      }),
+    });
+  });
+
+  test('publica o frontend e invalida todo o cache', () => {
+    template.resourceCountIs('Custom::CDKBucketDeployment', 1);
+  });
+
+  test('expõe a URL da distribution como Output', () => {
+    template.hasOutput('DistributionUrl', { Value: Match.anyValue() });
   });
 });

@@ -1,20 +1,13 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib/core';
-import { InfraStack } from '../lib/infra-stack';
+import { CloudFrontStack } from '../lib/cloudfront-stack';
 
 const app = new cdk.App();
-new InfraStack(app, 'InfraStack', {
-  /* If you don't specify 'env', this stack will be environment-agnostic.
-   * Account/Region-dependent features and context lookups will not work,
-   * but a single synthesized template can be deployed anywhere. */
 
-  /* Uncomment the next line to specialize this stack for the AWS Account
-   * and Region that are implied by the current CLI configuration. */
-  // env: { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION },
+// O backend ja esta implantado no projeto original; este app so publica o front.
+const apiBaseUrl = app.node.tryGetContext('apiBaseUrl') as string | undefined;
+if (!apiBaseUrl) {
+  throw new Error('Defina apiBaseUrl no cdk.json ou use -c apiBaseUrl=https://...');
+}
 
-  /* Uncomment the next line if you know exactly what Account and Region you
-   * want to deploy the stack to. */
-  // env: { account: '123456789012', region: 'us-east-1' },
-
-  /* For more information, see https://docs.aws.amazon.com/cdk/latest/guide/environments.html */
-});
+new CloudFrontStack(app, 'CloudFrontStack', { apiBaseUrl });

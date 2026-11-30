@@ -17,6 +17,7 @@
     ]
   },
   "context": {
+    "apiBaseUrl": "https://c6v6pgmlu0.execute-api.us-east-1.amazonaws.com",
     "@aws-cdk-containers/ecs-service-extensions:enableDefaultLogDriver": true,
     "@aws-cdk/aws-apigateway:authorizerChangeDeploymentLogicalId": true,
     "@aws-cdk/aws-apigateway:disableCloudWatchRole": true,
