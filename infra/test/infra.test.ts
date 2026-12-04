@@ -104,14 +104,12 @@ describe('InfraStack — processador', () => {
     });
   });
 
-  test('concede permissao para enviar e-mail pelo SES', () => {
-    template.hasResourceProperties('AWS::IAM::Policy', {
-      PolicyDocument: Match.objectLike({
-        Statement: Match.arrayWith([
-          Match.objectLike({ Action: 'ses:SendEmail' }),
-        ]),
-      }),
-    });
+  test('processor atualiza pedidos sem permissao SES', () => {
+    const policies = template.findResources('AWS::IAM::Policy');
+    const hasSesSendEmail = Object.values(policies).some((policy: any) =>
+      JSON.stringify(policy).includes('ses:SendEmail'),
+    );
+    expect(hasSesSendEmail).toBe(false);
   });
 });
 

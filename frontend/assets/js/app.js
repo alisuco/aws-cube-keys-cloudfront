@@ -390,7 +390,7 @@ function renderOrderStatus(container, order) {
     container.innerHTML = `
       <div class="checkout-form-card">
         <h3>Compra finalizada!</h3>
-        <p>Pedido <code>${esc(order.orderId)}</code>. Uma cópia das chaves foi enviada para o seu e-mail.</p>
+        <p>Pedido <code>${esc(order.orderId)}</code>. Guarde suas chaves em local seguro.</p>
         <ul style="list-style: none; padding: 0;">${keys}</ul>
         <a href="../index.html" class="btn-secondary">← Voltar para a Loja</a>
       </div>`;
@@ -433,7 +433,7 @@ function pollOrder(orderId, container) {
       container.innerHTML = `
         <div class="checkout-form-card">
           <h3>Seu pedido está demorando mais que o normal</h3>
-          <p>Guarde o número do pedido <code>${esc(orderId)}</code>. As chaves também serão enviadas por e-mail.</p>
+          <p>Guarde o número do pedido <code>${esc(orderId)}</code>. Você poderá consultar as chaves quando o processamento terminar.</p>
           <a href="../index.html" class="btn-secondary">← Voltar para a Loja</a>
         </div>`;
       return;

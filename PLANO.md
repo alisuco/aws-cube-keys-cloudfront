@@ -23,5 +23,5 @@ Projeto funcional e implantado na AWS com infraestrutura 100% definida em CDK.
 ## Observações operacionais
 
 - Não implantar deploys sem autorização explícita do usuário quando solicitado.
-- SES pode estar em sandbox dependendo da conta; verificação de identidade/remetente pode ser necessária para envio de e-mails de pedidos.
-- A confirmação de conta Cognito usa e-mail nativo do Cognito.
+- A confirmação de conta Cognito usa o serviço nativo de e-mail do Cognito.
+- O processamento do pedido gera as chaves e as disponibiliza na consulta do pedido (sem envio por e-mail).

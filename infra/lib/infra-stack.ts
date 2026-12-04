@@ -7,17 +7,14 @@ import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as apigwv2integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
-import * as iam from 'aws-cdk-lib/aws-iam';
+
 import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 
 // Origem do front: GitHub Pages (projeto alisuco/aws-cube-keys).
 const GITHUB_PAGES_ORIGIN = 'https://alisuco.github.io';
 
-export interface InfraStackProps extends cdk.StackProps {
-  /** Email remetente verificado no SES para a Lambda de processamento. */
-  readonly senderEmail?: string;
-}
+export interface InfraStackProps extends cdk.StackProps {}
 
 export class InfraStack extends cdk.Stack {
   /** URL base da API HTTP (sem sufixo /api/products). */
@@ -151,17 +148,10 @@ export class InfraStack extends cdk.Stack {
       code: lambda.Code.fromAsset(path.join(__dirname, 'lambdas', 'processor')),
       environment: {
         ORDERS_TABLE: ordersTable.tableName,
-        SENDER_EMAIL: process.env.CUBE_SENDER_EMAIL ?? '',
       },
       timeout: cdk.Duration.seconds(20),
     });
     ordersTable.grantReadWriteData(processorFn);
-    processorFn.addToRolePolicy(
-      new iam.PolicyStatement({
-        actions: ['ses:SendEmail'],
-        resources: ['*'],
-      }),
-    );
 
     new events.Rule(this, 'OrderCreatedRule', {
       eventPattern: {

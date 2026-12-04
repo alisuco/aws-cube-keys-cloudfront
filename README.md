@@ -15,7 +15,7 @@ Projeto desenvolvido para o **Desafio 1 do Bootcamp**: publicação de uma loja 
 
 O **Cube Keys** é uma loja de chaves digitais de jogos. O front-end é estático (HTML, CSS e JavaScript) e servido por Amazon S3 privado atrás de uma distribuição CloudFront com Origin Access Control (OAC). As chamadas de API seguem pela mesma origem do CloudFront no caminho `/api/*`, que encaminha as requisições para a API HTTP.
 
-A autenticação de usuários é realizada com Amazon Cognito User Pool. O processamento de pedidos é assíncrono e orientado a eventos: a criação do pedido publica um evento no EventBridge, que aciona uma Lambda processadora responsável por gerar as chaves e enviar o e-mail ao cliente via SES.
+A autenticação de usuários é realizada com Amazon Cognito User Pool. O processamento de pedidos é assíncrono e orientado a eventos: a criação do pedido publica um evento no EventBridge, que aciona uma Lambda processadora responsável por gerar as chaves e disponibilizá-las na consulta do pedido.
 
 Toda a infraestrutura (front-end, autenticação e back-end) é definida como código neste repositório e pode ser implantada do zero em uma conta AWS limpa com um único comando CDK.
 
@@ -48,8 +48,6 @@ flowchart LR
         LPR[Lambda<br/>Processor]
     end
 
-    SES[Amazon SES]
-
     U -->|HTTPS| CF
     U -->|Sign up / Sign in / Confirm| COG
     COG -->|E-mail de verificação| U
@@ -61,7 +59,6 @@ flowchart LR
     LO --> DBO
     LO -->|PutEvents: OrderCreated| EB --> RULE --> LPR
     LPR -->|Atualiza status e chaves| DBO
-    LPR -->|Envia chaves do pedido| SES
     LSeed -->|Seed inicial| DBP
 ```
 
@@ -77,11 +74,10 @@ flowchart LR
 | Amazon API Gateway HTTP | Exposição das rotas `/api/products` e `/api/orders` | `InfraStack` |
 | AWS Lambda (Products) | Leitura do catálogo de produtos | `InfraStack` |
 | AWS Lambda (Orders) | Criação e consulta de pedidos; publicação de evento `OrderCreated` | `InfraStack` |
-| AWS Lambda (Processor) | Consumo do evento, geração de chaves, atualização do pedido e envio por e-mail | `InfraStack` |
+| AWS Lambda (Processor) | Consumo do evento, geração de chaves e atualização do pedido | `InfraStack` |
 | AWS Lambda (Seed) | Popula a tabela de produtos no primeiro deploy via Custom Resource | `InfraStack` |
 | Amazon DynamoDB | Persistência de produtos e pedidos | `InfraStack` |
 | Amazon EventBridge | Barramento de eventos para desacoplamento do fluxo de pedidos | `InfraStack` |
-| Amazon SES | Envio de e-mails com chaves dos pedidos (Processor) | Conta AWS / `InfraStack` |
 | AWS CDK (TypeScript) | Definição e deploy da infraestrutura como código | `infra/` |
 
 ## Decisões de Arquitetura
@@ -90,7 +86,7 @@ flowchart LR
 - **Configuração automática do front-end**: o `BucketDeployment` gera o `assets/js/config.js` dinamicamente no deploy com a região, `userPoolId` e `clientId` do Cognito criados pela stack, eliminando configuração manual.
 - **Mesma origem para front-end e API**: o front-end usa `window.location.origin` como base da API. O CloudFront encaminha `/api/*` para a API Gateway, eliminando a necessidade de CORS no navegador.
 - **S3 privado com OAC**: o bucket não é público; o acesso de leitura é concedido somente à distribuição CloudFront.
-- **Processamento assíncrono de pedidos**: o checkout cria um pedido com status `PENDING` e publica `OrderCreated`. A Lambda processadora consome o evento, gera as chaves, atualiza o pedido para `COMPLETED` e envia e-mail via SES.
+- **Processamento assíncrono de pedidos**: o checkout cria um pedido com status `PENDING` e publica `OrderCreated`. A Lambda processadora consome o evento, gera as chaves e atualiza o pedido para `COMPLETED`.
 - **Autenticação gerenciada**: o Cognito cuida do cadastro, confirmação por e-mail e tokens JWT, reduzindo a complexidade de implementar autenticação manual.
 
 ## Fluxo do Pedido
@@ -101,8 +97,8 @@ flowchart LR
 4. O front-end envia `POST /api/orders` com os IDs dos produtos e o token JWT no header `Authorization`.
 5. A Lambda de pedidos valida os dados, consulta preços no DynamoDB, grava o pedido como `PENDING` e publica o evento `OrderCreated` no EventBridge.
 6. A regra do EventBridge aciona a Lambda processadora.
-7. A processadora gera as chaves, atualiza o pedido para `COMPLETED` no DynamoDB e envia as chaves por e-mail via SES.
-8. O front-end consulta `GET /api/orders/{orderId}` até receber o status final.
+7. A processadora gera as chaves e atualiza o pedido para `COMPLETED` no DynamoDB.
+8. O front-end consulta `GET /api/orders/{orderId}` até receber o status final e exibe as chaves.
 
 ## Estrutura do Repositório
 
@@ -175,7 +171,7 @@ npx cdk deploy --all
 | --- | --- | --- |
 | `CUBE_API_BASE_URL` | `frontend/assets/js/config.js` (gerado no deploy) | Base da API no front-end; usa `window.location.origin` |
 | `CUBE_COGNITO_CONFIG` | `frontend/assets/js/config.js` (gerado no deploy) | `region`, `userPoolId` e `clientId` injetados pelo CDK |
-| `SENDER_EMAIL` | Variável de ambiente da Lambda Processor | Remetente verificado no SES para envio de chaves (opcional/configurável) |
+
 
 ## Validação
 
@@ -191,6 +187,6 @@ npx cdk synth   # templates CloudFormation gerados com sucesso
 ## Observações
 
 - O `config.js` versionado no repositório serve como referência local; no deploy, o CDK gera e sobrescreve esse arquivo no S3 com os IDs reais do Cognito criado na stack.
-- O envio de e-mails via SES depende de identidade verificada e das configurações da conta SES (sandbox/produção) na região `us-east-1`. A verificação de conta do Cognito usa o e-mail nativo do Cognito.
+- A confirmação de conta do Cognito usa o serviço nativo de e-mail do Cognito.
 - O front-end depende da mesma origem do CloudFront para acessar `/api/*`. Abrir `index.html` diretamente via `file://` não é suportado para o fluxo completo.
 - Em deploys futuros na mesma conta, o CDK atualiza apenas os recursos alterados (sem duplicação).
