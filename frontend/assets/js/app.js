@@ -1,20 +1,20 @@
 // =============================================================
 // Cube Keys — front-end da loja headless
-// Consome a API serverless (GitHub Pages → API Gateway → Lambda)
-// A URL da API vem de assets/js/config.js (CUBE_API_BASE_URL).
+// Consome a API serverless (API Gateway → Lambda) pela mesma origem
+// e integra autenticação real com o Amazon Cognito User Pool.
 // =============================================================
 
 // -------------------------------------------------------------
 // UTILITÁRIOS
 // -------------------------------------------------------------
 const CART_KEY = 'cube_keys_cart';
+const AUTH_USER_KEY = 'cube_keys_user';
 const API_BASE_URL = (window.CUBE_API_BASE_URL || '').replace(/\/$/, '');
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const formatPrice = (value) => brl.format(value);
 const effectivePrice = (item) => item.discountPrice || item.price;
 
-// Escapa texto vindo da API antes de usar em innerHTML
 function esc(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -24,11 +24,44 @@ function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
-// Chamada à API com tratamento de erro padronizado
+// Configuração do Cognito Pool
+function getCognitoPool() {
+  const cfg = window.CUBE_COGNITO_CONFIG;
+  if (!cfg || !window.AmazonCognitoIdentity) return null;
+  return new AmazonCognitoIdentity.CognitoUserPool({
+    UserPoolId: cfg.userPoolId,
+    ClientId: cfg.clientId,
+  });
+}
+
+function getAuthUser() {
+  try {
+    return JSON.parse(localStorage.getItem(AUTH_USER_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function setAuthUser(user) {
+  localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+}
+
+function clearAuthUser() {
+  localStorage.removeItem(AUTH_USER_KEY);
+}
+
+// Chamada à API com tratamento de erro padronizado e envio de token JWT se disponível
 async function api(path, options = {}) {
   if (!API_BASE_URL) {
     throw new Error('CUBE_API_BASE_URL nao configurada em assets/js/config.js');
   }
+  const headers = options.headers || {};
+  const user = getAuthUser();
+  if (user && user.idToken) {
+    headers['Authorization'] = `Bearer ${user.idToken}`;
+  }
+  options.headers = headers;
+
   const response = await fetch(`${API_BASE_URL}/api${path}`, options);
   if (!response.ok) {
     const error = new Error(`Erro ${response.status} em ${path}`);
@@ -75,8 +108,6 @@ function showToast(message, type = 'success') {
 
 // -------------------------------------------------------------
 // CARRINHO (localStorage)
-// Guarda só o necessário para exibir. No pedido, só os IDs são
-// enviados; o preço real é sempre buscado pelo servidor.
 // -------------------------------------------------------------
 function getCart() {
   try {
@@ -101,6 +132,28 @@ function updateCartCount() {
   document.querySelectorAll('#cart-count').forEach((el) => {
     el.textContent = count;
   });
+}
+
+function updateAuthNav() {
+  const link = document.getElementById('auth-nav-link');
+  if (!link) return;
+  const user = getAuthUser();
+  if (user) {
+    link.textContent = 'Sair';
+    link.href = '#';
+    link.onclick = (e) => {
+      e.preventDefault();
+      clearAuthUser();
+      showToast('Você saiu da conta.');
+      updateAuthNav();
+      window.location.href = '../index.html';
+    };
+  } else {
+    link.textContent = 'Entrar';
+    const inPages = window.location.pathname.includes('/pages/');
+    link.href = inPages ? 'login.html' : 'pages/login.html';
+    link.onclick = null;
+  }
 }
 
 function addProductToCart(product) {
@@ -165,7 +218,6 @@ async function initHome() {
     });
   }
 
-  // Um único listener para todos os botões "Adicionar"
   productsGrid.addEventListener('click', (event) => {
     const button = event.target.closest('.btn-buy');
     if (!button) return;
@@ -323,9 +375,6 @@ function initCarrinho() {
 
 // -------------------------------------------------------------
 // TELA 3: CHECKOUT (pages/checkout.html)
-// Fluxo: POST /api/orders → recebe orderId na hora (PENDING) →
-// o back-end processa por eventos → o front consulta
-// GET /api/orders/{id} até o pedido ficar COMPLETED.
 // -------------------------------------------------------------
 function renderOrderStatus(container, order) {
   if (order.status === 'COMPLETED') {
@@ -400,6 +449,15 @@ function initCheckout() {
   if (!checkoutForm) return;
 
   const container = checkoutForm.closest('.checkout-container');
+
+  const user = getAuthUser();
+  if (!user) {
+    const inPages = window.location.pathname.includes('/pages/');
+    const loginUrl = inPages ? 'login.html?next=checkout.html' : 'pages/login.html?next=checkout.html';
+    window.location.href = loginUrl;
+    return;
+  }
+
   const cart = getCart();
 
   if (cart.length === 0) {
@@ -427,6 +485,9 @@ function initCheckout() {
   });
   checkoutTotal.textContent = formatPrice(total);
 
+  const nameEl = document.getElementById('name');
+  if (nameEl && user.name) nameEl.value = user.name;
+
   checkoutForm.addEventListener('submit', async (e) => {
     e.preventDefault();
 
@@ -441,10 +502,10 @@ function initCheckout() {
         body: JSON.stringify({
           customer: {
             name: document.getElementById('name').value.trim(),
-            email: document.getElementById('email').value.trim(),
+            email: user.email,
           },
           paymentMethod: document.getElementById('payment').value,
-          items: cart.map((item) => item.id), // só IDs: o preço é do servidor
+          items: cart.map((item) => item.id),
         }),
       });
 
@@ -461,12 +522,218 @@ function initCheckout() {
 }
 
 // -------------------------------------------------------------
+// AUTENTICAÇÃO REAL COM AMAZON COGNITO
+// -------------------------------------------------------------
+function initLogin() {
+  const form = document.getElementById('login-form');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+
+    const userPool = getCognitoPool();
+    if (!userPool) {
+      showToast('Cognito não configurado.', 'error');
+      return;
+    }
+
+    const authData = {
+      Username: email,
+      Password: password,
+    };
+    const authDetails = new AmazonCognitoIdentity.AuthenticationDetails(authData);
+    const userData = {
+      Username: email,
+      Pool: userPool,
+    };
+    const cognitoUser = new AmazonCognitoIdentity.CognitoUser(userData);
+
+    cognitoUser.authenticateUser(authDetails, {
+      onSuccess: (result) => {
+        const idToken = result.getIdToken().getJwtToken();
+        const payload = result.getIdToken().payload;
+        const name = payload.name || email.split('@')[0];
+
+        setAuthUser({
+          name,
+          email,
+          idToken,
+        });
+
+        showToast(`Bem-vindo(a), ${name}!`);
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get('next');
+        if (next && next === 'checkout.html') {
+          window.location.href = 'checkout.html';
+        } else {
+          window.location.href = '../index.html';
+        }
+      },
+      onFailure: (err) => {
+        console.error(err);
+        if (err.code === 'UserNotConfirmedException') {
+          showToast('Sua conta ainda não foi confirmada. Verifique seu e-mail.', 'error');
+          setTimeout(() => {
+            window.location.href = `confirmar.html?email=${encodeURIComponent(email)}`;
+          }, 1500);
+          return;
+        }
+        showToast(err.message || 'Falha ao autenticar.', 'error');
+      },
+    });
+  });
+}
+
+function initSignup() {
+  const form = document.getElementById('signup-form');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = document.getElementById('signup-name').value.trim();
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    const password2 = document.getElementById('signup-password2').value;
+
+    if (password !== password2) {
+      showToast('As senhas não conferem.', 'error');
+      return;
+    }
+
+    const userPool = getCognitoPool();
+    if (!userPool) {
+      showToast('Cognito não configurado.', 'error');
+      return;
+    }
+
+    const attributeList = [
+      new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'name', Value: name }),
+      new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'email', Value: email }),
+    ];
+
+    userPool.signUp(email, password, attributeList, null, (err, result) => {
+      if (err) {
+        console.error(err);
+        showToast(err.message || 'Erro ao criar conta.', 'error');
+        return;
+      }
+
+      showToast('Conta criada! Verifique seu e-mail para o código de confirmação.');
+      setTimeout(() => {
+        window.location.href = `confirmar.html?email=${encodeURIComponent(email)}`;
+      }, 1500);
+    });
+  });
+}
+
+function initConfirm() {
+  const form = document.getElementById('confirm-form');
+  if (!form) return;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const emailParam = urlParams.get('email');
+  const emailInput = document.getElementById('confirm-email');
+  if (emailParam && emailInput) {
+    emailInput.value = emailParam;
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = emailInput.value.trim();
+    const code = document.getElementById('confirm-code').value.trim();
+
+    const userPool = getCognitoPool();
+    if (!userPool) {
+      showToast('Cognito não configurado.', 'error');
+      return;
+    }
+
+    const userData = {
+      Username: email,
+      Pool: userPool,
+    };
+    const cognitoUser = new AmazonCognitoIdentity.CognitoUser(userData);
+
+    cognitoUser.confirmRegistration(code, true, (err, result) => {
+      if (err) {
+        console.error(err);
+        showToast(err.message || 'Falha ao confirmar conta.', 'error');
+        return;
+      }
+
+      showToast('Conta confirmada com sucesso! Faça login.');
+      setTimeout(() => {
+        window.location.href = 'login.html';
+      }, 1500);
+    });
+  });
+
+  const resendBtn = document.getElementById('resend-btn');
+  if (resendBtn) {
+    resendBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email) {
+        showToast('Informe o seu e-mail para reenviar o código.', 'error');
+        return;
+      }
+
+      const userPool = getCognitoPool();
+      if (!userPool) {
+        showToast('Cognito não configurado.', 'error');
+        return;
+      }
+
+      const userData = {
+        Username: email,
+        Pool: userPool,
+      };
+      const cognitoUser = new AmazonCognitoIdentity.CognitoUser(userData);
+
+      cognitoUser.resendConfirmationCode((err, result) => {
+        if (err) {
+          console.error(err);
+          showToast(err.message || 'Falha ao reenviar código.', 'error');
+          return;
+        }
+        showToast('Novo código de confirmação enviado para o e-mail!');
+      });
+    });
+  }
+}
+
+function initPasswordToggles() {
+  document.querySelectorAll('.password-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      const input = document.getElementById(targetId);
+      if (!input) return;
+
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🔒';
+      } else {
+        input.type = 'password';
+        btn.textContent = '👁️';
+      }
+    });
+  });
+}
+
+// -------------------------------------------------------------
 // Inicialização
 // -------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
   updateCartCount();
+  updateAuthNav();
   initHome();
   initProduto();
   initCarrinho();
   initCheckout();
+  initLogin();
+  initSignup();
+  initConfirm();
+  initPasswordToggles();
 });

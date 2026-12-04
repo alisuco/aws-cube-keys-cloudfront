@@ -54,6 +54,16 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 15px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+  width: 100%;
+}
+
+.logo {
+  text-decoration: none;
+  color: var(--text-color);
+  display: inline-block;
 }
 
 .logo h1 {
@@ -295,6 +305,37 @@ nav a:hover, nav a.active {
   background-color: var(--bg-color);
   color: var(--text-color);
   outline: none;
+}
+
+.form-group input:focus, .form-group select:focus {
+  border-color: var(--accent-color);
+}
+
+.password-wrapper {
+  position: relative;
+}
+
+.password-wrapper input {
+  padding-right: 44px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle:hover {
+  color: var(--accent-color);
 }
 
 .checkout-summary-box {

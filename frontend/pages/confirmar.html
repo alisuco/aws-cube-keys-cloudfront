@@ -1,0 +1,69 @@
+<!-- ============================================================= -->
+<!-- Cube Keys — Página de Confirmação de Cadastro                  -->
+<!-- ============================================================= -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirmar Conta — Cube Keys</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <!-- Amazon Cognito Identity SDK via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js"></script>
+</head>
+<body>
+
+  <header class="header">
+    <div class="container header-container">
+      <a href="../index.html" class="logo">
+        <h1>Cube <span>Keys</span></h1>
+      </a>
+      <nav class="nav">
+        <a href="../index.html">Loja</a>
+        <a href="carrinho.html">Carrinho (<span id="cart-count">0</span>)</a>
+        <a href="como-fiz.html">Como Fiz</a>
+        <a href="#" id="auth-nav-link">Entrar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="checkout-container" style="max-width: 480px; margin: 40px auto;">
+      <div class="checkout-form-card" style="background: var(--card-bg); padding: 30px; border-radius: 12px; border: 1px solid #334155;">
+        <h2 style="margin-bottom: 10px; color: var(--accent-color);">Confirme seu E-mail</h2>
+        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
+          Enviamos um código de 6 dígitos para o seu e-mail. Digite-o abaixo para ativar sua conta.
+        </p>
+        <form id="confirm-form">
+          <div class="form-group">
+            <label for="confirm-email">E-mail</label>
+            <input type="email" id="confirm-email" required placeholder="seu@email.com">
+          </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label for="confirm-code">Código de Verificação</label>
+            <input type="text" id="confirm-code" required placeholder="Ex: 123456" style="font-size: 1.1rem; letter-spacing: 2px;">
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Confirmar Conta</button>
+        </form>
+        <div style="text-align: center; display: flex; flex-direction: column; gap: 8px; font-size: 0.95rem;">
+          <p style="color: var(--text-muted);">
+            Não recebeu o código? <button id="resend-btn" style="background: none; border: none; color: var(--accent-color); cursor: pointer; font-size: inherit; text-decoration: underline; padding: 0;">Reenviar código</button>
+          </p>
+          <p>
+            Já confirmou? <a href="login.html" style="color: var(--accent-color); text-decoration: none;">Entrar</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-container">
+      <p>&copy; 2026 Cube Keys. Servido via Amazon CloudFront e S3.</p>
+    </div>
+  </footer>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!-- ============================================================= -->
+<!-- Cube Keys — Página de Cadastro                               -->
+<!-- ============================================================= -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar Conta — Cube Keys</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <!-- Amazon Cognito Identity SDK via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js"></script>
+</head>
+<body>
+
+  <header class="header">
+    <div class="container header-container">
+      <a href="../index.html" class="logo">
+        <h1>Cube <span>Keys</span></h1>
+      </a>
+      <nav class="nav">
+        <a href="../index.html">Loja</a>
+        <a href="carrinho.html">Carrinho (<span id="cart-count">0</span>)</a>
+        <a href="como-fiz.html">Como Fiz</a>
+        <a href="#" id="auth-nav-link">Entrar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="checkout-container" style="max-width: 480px; margin: 40px auto;">
+      <div class="checkout-form-card" style="background: var(--card-bg); padding: 30px; border-radius: 12px; border: 1px solid #334155;">
+        <h2 style="margin-bottom: 20px; color: var(--accent-color);">Criar Conta na Cube Keys</h2>
+        <form id="signup-form">
+          <div class="form-group">
+            <label for="signup-name">Nome Completo</label>
+            <input type="text" id="signup-name" required placeholder="Digite seu nome completo">
+          </div>
+          <div class="form-group">
+            <label for="signup-email">E-mail</label>
+            <input type="email" id="signup-email" required placeholder="seu@email.com">
+          </div>
+          <div class="form-group">
+            <label for="signup-password">Senha (mínimo de 6 caracteres)</label>
+            <div class="password-wrapper">
+              <input type="password" id="signup-password" required minlength="6" placeholder="Sua senha secreta">
+              <button type="button" class="password-toggle" data-target="signup-password" title="Mostrar/Ocultar Senha">
+                👁️
+              </button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label for="signup-password2">Confirmar Senha</label>
+            <div class="password-wrapper">
+              <input type="password" id="signup-password2" required minlength="6" placeholder="Repita sua senha">
+              <button type="button" class="password-toggle" data-target="signup-password2" title="Mostrar/Ocultar Senha">
+                👁️
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Cadastrar</button>
+        </form>
+        <p style="text-align: center; color: var(--text-muted); font-size: 0.95rem;">
+          Já tem uma conta? <a href="login.html" style="color: var(--accent-color); text-decoration: none;">Entrar</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-container">
+      <p>&copy; 2026 Cube Keys. Servido via Amazon CloudFront e S3.</p>
+    </div>
+  </footer>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/app.js"></script>
+</body>
+</html>
