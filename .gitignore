@@ -10,3 +10,8 @@ infra/**/*.d.ts
 # Agent instructions (local only)
 AGENTS.md
 **/AGENTS.md
+
+# Planos internos (local only)
+PLANO.md
+PLANO-AUTH.md
+PLANO-CONFIRMACAO.md

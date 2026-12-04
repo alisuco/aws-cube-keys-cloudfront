@@ -21,46 +21,7 @@ Toda a infraestrutura (front-end, autenticação e back-end) é definida como c�
 
 ## Arquitetura
 
-```mermaid
-flowchart LR
-    U[Usuário / Navegador]
-
-    subgraph EDGE[Entrega e Front-end - CloudFrontStack]
-        CF[Amazon CloudFront<br/>Distribution]
-        S3[(Amazon S3<br/>Bucket privado)]
-        OAC[Origin Access Control]
-        CF -->|Default behavior /*| OAC --> S3
-    end
-
-    subgraph AUTH[Autenticação - CloudFrontStack]
-        COG[Amazon Cognito<br/>User Pool + App Client]
-    end
-
-    subgraph BACKEND[Backend Serverless - InfraStack]
-        API[Amazon API Gateway<br/>HTTP API]
-        LP[Lambda<br/>Products]
-        LO[Lambda<br/>Orders]
-        LSeed[Lambda<br/>Seed Products]
-        DBP[(DynamoDB<br/>Products)]
-        DBO[(DynamoDB<br/>Orders)]
-        EB[Amazon EventBridge<br/>Default bus]
-        RULE[Rule<br/>OrderCreated]
-        LPR[Lambda<br/>Processor]
-    end
-
-    U -->|HTTPS| CF
-    U -->|Sign up / Sign in / Confirm| COG
-    COG -->|E-mail de verificação| U
-
-    CF -->|/api/*| API
-    API -->|GET /api/products*| LP --> DBP
-    API -->|POST/GET /api/orders*| LO
-    LO --> DBP
-    LO --> DBO
-    LO -->|PutEvents: OrderCreated| EB --> RULE --> LPR
-    LPR -->|Atualiza status e chaves| DBO
-    LSeed -->|Seed inicial| DBP
-```
+![Arquitetura Cube Keys](./arquitetura.png)
 
 ## Componentes e Responsabilidades
 
