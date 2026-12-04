@@ -14,8 +14,16 @@ import { Construct } from 'constructs';
 // Origem do front: GitHub Pages (projeto alisuco/aws-cube-keys).
 const GITHUB_PAGES_ORIGIN = 'https://alisuco.github.io';
 
+export interface InfraStackProps extends cdk.StackProps {
+  /** Email remetente verificado no SES para a Lambda de processamento. */
+  readonly senderEmail?: string;
+}
+
 export class InfraStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  /** URL base da API HTTP (sem sufixo /api/products). */
+  public readonly apiBaseUrl: string;
+
+  constructor(scope: Construct, id: string, props: InfraStackProps = {}) {
     super(scope, id, props);
 
     // ----- Catalogo -----
@@ -40,7 +48,7 @@ export class InfraStack extends cdk.Stack {
       { scopePermissionToRoute: false },
     );
 
-    // O front esta no GitHub Pages: navegador e API estao em origens diferentes.
+    // O front esta no CloudFront/S3 na mesma origem do CloudFront; permitimos o origin adequado.
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
       corsPreflight: {
         allowOrigins: [GITHUB_PAGES_ORIGIN],
@@ -58,6 +66,8 @@ export class InfraStack extends cdk.Stack {
       methods: [apigwv2.HttpMethod.GET],
       integration: productsIntegration,
     });
+
+    this.apiBaseUrl = httpApi.apiEndpoint;
 
     // O seed recebe o catalogo direto do products.json no sintetizador.
     const seedFn = new lambda.Function(this, 'SeedProductsFunction', {

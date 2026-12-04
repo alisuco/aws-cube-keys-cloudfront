@@ -6,3 +6,7 @@ infra/**/*.js
 infra/**/*.d.ts
 !infra/jest.config.js
 !infra/lib/lambdas/**/*.js
+
+# Agent instructions (local only)
+AGENTS.md
+**/AGENTS.md

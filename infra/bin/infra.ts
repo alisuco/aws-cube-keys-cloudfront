@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib/core';
+import { InfraStack } from '../lib/infra-stack';
 import { CloudFrontStack } from '../lib/cloudfront-stack';
 
 const app = new cdk.App();
 
-// O backend ja esta implantado no projeto original; este app so publica o front.
-const apiBaseUrl = app.node.tryGetContext('apiBaseUrl') as string | undefined;
-if (!apiBaseUrl) {
-  throw new Error('Defina apiBaseUrl no cdk.json ou use -c apiBaseUrl=https://...');
-}
+// Instancia o InfraStack (backend: DynamoDB, Lambdas, API Gateway, EventBridge)
+const infra = new InfraStack(app, 'InfraStack');
 
-new CloudFrontStack(app, 'CloudFrontStack', { apiBaseUrl });
+// Instancia o CloudFrontStack (frontend S3 + CloudFront + Cognito)
+// Conecta a URL da API gerada pelo InfraStack automaticamente
+new CloudFrontStack(app, 'CloudFrontStack', {
+  apiBaseUrl: infra.apiBaseUrl,
+});

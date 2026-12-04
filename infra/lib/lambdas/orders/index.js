@@ -11,12 +11,20 @@ const {
   EventBridgeClient,
   PutEventsCommand,
 } = require('@aws-sdk/client-eventbridge');
+const { createRemoteJWKSet, jwtVerify } = require('jose');
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const events = new EventBridgeClient({});
 const ORDERS_TABLE = process.env.ORDERS_TABLE;
 const PRODUCTS_TABLE = process.env.PRODUCTS_TABLE;
 const EVENT_BUS_NAME = process.env.EVENT_BUS_NAME;
+const COGNITO_USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
+const COGNITO_CLIENT_ID = process.env.COGNITO_CLIENT_ID;
+const AWS_REGION = process.env.AWS_REGION || 'us-east-1';
+
+// JWKS do Cognito para validação do JWT
+const JWKS_URI = `https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}/.well-known/jwks.json`;
+const jwks = createRemoteJWKSet(new URL(JWKS_URI));
 
 function reply(statusCode, body) {
   return {
@@ -26,7 +34,29 @@ function reply(statusCode, body) {
   };
 }
 
-async function createOrder(rawBody) {
+// Valida o JWT do Cognito no header Authorization
+async function validateAuthToken(authHeader) {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return { valid: false, error: 'Token de autorização ausente ou inválido', status: 401 };
+  }
+
+  const token = authHeader.slice(7).trim();
+
+  try {
+    const { payload } = await jwtVerify(token, jwks, {
+      issuer: `https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}`,
+      audience: COGNITO_CLIENT_ID,
+    });
+
+    // Token válido: retorna o payload (contém sub, email, etc.)
+    return { valid: true, payload };
+  } catch (err) {
+    console.error('Erro na validação do JWT:', err.message);
+    return { valid: false, error: 'Token inválido ou expirado', status: 401 };
+  }
+}
+
+async function createOrder(rawBody, authPayload) {
   let body = rawBody;
   if (typeof body === 'string') {
     try {
@@ -36,12 +66,15 @@ async function createOrder(rawBody) {
     }
   }
 
-  const customer = body && body.customer;
+  // Usa o email do token JWT validado, não o que o cliente envia
+  const customerEmail = authPayload.email;
+  const customerName = authPayload.name || authPayload['cognito:username'] || customerEmail.split('@')[0];
+
   const paymentMethod = body && body.paymentMethod;
   const items = body && body.items;
   const ids = Array.isArray(items) ? [...new Set(items.map(Number))] : [];
 
-  if (!customer || !customer.name || !customer.email || !paymentMethod || ids.length === 0) {
+  if (!paymentMethod || ids.length === 0) {
     return reply(400, { error: 'Dados do pedido incompletos' });
   }
   if (ids.some((id) => !Number.isInteger(id))) {
@@ -81,7 +114,7 @@ async function createOrder(rawBody) {
       Item: {
         orderId,
         status: 'PENDING',
-        customer: { name: customer.name, email: customer.email },
+        customer: { name: customerName, email: customerEmail },
         paymentMethod,
         items: orderItems,
         total,
@@ -108,29 +141,44 @@ async function createOrder(rawBody) {
   return reply(201, { orderId, status: 'PENDING' });
 }
 
-async function getOrder(orderId) {
+async function getOrder(orderId, authPayload) {
   const result = await ddb.send(
     new GetCommand({ TableName: ORDERS_TABLE, Key: { orderId } }),
   );
   if (!result.Item) {
     return reply(404, { error: 'Pedido nao encontrado' });
   }
+
+  // Verifica se o pedido pertence ao usuário autenticado (via email no token)
+  if (result.Item.customer?.email !== authPayload.email) {
+    return reply(403, { error: 'Acesso negado a este pedido' });
+  }
+
   return reply(200, result.Item);
 }
 
 exports.handler = async (event) => {
   const method = event.requestContext?.http?.method || event.httpMethod || '';
   const path = event.rawPath || event.path || '';
+  const authHeader = event.headers?.authorization || event.headers?.Authorization;
 
   try {
+    // Valida o token em TODAS as rotas protegidas
+    const authResult = await validateAuthToken(authHeader);
+    if (!authResult.valid) {
+      return reply(authResult.status, { error: authResult.error });
+    }
+
+    const authPayload = authResult.payload;
+
     if (method === 'POST' && /^\/api\/orders\/?$/.test(path)) {
-      return await createOrder(event.body);
+      return await createOrder(event.body, authPayload);
     }
 
     if (method === 'GET') {
       const byId = path.match(/^\/api\/orders\/([^/]+)\/?$/);
       if (byId) {
-        return await getOrder(decodeURIComponent(byId[1]));
+        return await getOrder(decodeURIComponent(byId[1]), authPayload);
       }
     }
 
