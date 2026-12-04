@@ -1,6 +1,6 @@
 # Cube Keys — E-commerce Serverless na AWS
 
-Projeto desenvolvido para o **Desafio 1 do Bootcamp**: publicação de uma loja headless na AWS com arquitetura serverless, back-end orientado a eventos e infraestrutura definida como código (AWS CDK).
+Projeto desenvolvido para o **Desafio 1 do Estágio: AWS AI FDE for Commerce**: publicação de uma loja headless na AWS com arquitetura serverless, back-end orientado a eventos e infraestrutura definida como código (AWS CDK).
 
 ## Entregáveis
 
