@@ -117,6 +117,8 @@ describe('CloudFrontStack — front estatico', () => {
   const app = new cdk.App();
   const stack = new CloudFrontStack(app, 'CloudFrontTestStack', {
     apiBaseUrl: 'https://api.example.com',
+    userPoolId: 'us-east-1_TESTPOOL',
+    userPoolClientId: 'test-client-id',
   });
   const template = Template.fromStack(stack);
 

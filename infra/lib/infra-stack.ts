@@ -3,11 +3,12 @@ import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as apigwv2integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
-
+import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 
@@ -19,6 +20,10 @@ export interface InfraStackProps extends cdk.StackProps {}
 export class InfraStack extends cdk.Stack {
   /** URL base da API HTTP (sem sufixo /api/products). */
   public readonly apiBaseUrl: string;
+  /** ID do Cognito User Pool criado pela stack. */
+  public readonly userPoolId: string;
+  /** ID do Cognito User Pool Client criado pela stack. */
+  public readonly userPoolClientId: string;
 
   constructor(scope: Construct, id: string, props: InfraStackProps = {}) {
     super(scope, id, props);
@@ -101,6 +106,42 @@ export class InfraStack extends cdk.Stack {
       description: 'URL da API de produtos (copiar para assets/js/config.js)',
     });
 
+    // ----- Amazon Cognito Auth -----
+    const userPool = new cognito.UserPool(this, 'CubeKeysUserPool', {
+      userPoolName: 'cube-keys-user-pool',
+      selfSignUpEnabled: true,
+      signInAliases: { email: true, username: false },
+      autoVerify: { email: true },
+      standardAttributes: {
+        fullname: { required: true, mutable: true },
+        email: { required: true, mutable: false },
+      },
+      passwordPolicy: {
+        minLength: 6,
+        requireLowercase: false,
+        requireUppercase: false,
+        requireDigits: false,
+        requireSymbols: false,
+      },
+      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+    });
+
+    const userPoolClient = userPool.addClient('CubeKeysUserPoolClient', {
+      userPoolClientName: 'cube-keys-client',
+      authFlows: {
+        userPassword: true,
+        userSrp: true,
+      },
+      accessTokenValidity: cdk.Duration.hours(1),
+      idTokenValidity: cdk.Duration.hours(1),
+      refreshTokenValidity: cdk.Duration.days(30),
+      enableTokenRevocation: true,
+    });
+
+    this.userPoolId = userPool.userPoolId;
+    this.userPoolClientId = userPoolClient.userPoolClientId;
+
     // ----- Pedidos -----
     const ordersTable = new dynamodb.TableV2(this, 'OrdersTable', {
       partitionKey: { name: 'orderId', type: dynamodb.AttributeType.STRING },
@@ -108,16 +149,24 @@ export class InfraStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
-    const ordersFn = new lambda.Function(this, 'OrdersFunction', {
+    const ordersFn = new nodejs.NodejsFunction(this, 'OrdersFunction', {
       runtime: lambda.Runtime.NODEJS_24_X,
-      handler: 'index.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'lambdas', 'orders')),
+      entry: path.join(__dirname, 'lambdas', 'orders', 'index.js'),
+      handler: 'handler',
       environment: {
         ORDERS_TABLE: ordersTable.tableName,
         PRODUCTS_TABLE: productsTable.tableName,
         EVENT_BUS_NAME: 'default',
+        COGNITO_USER_POOL_ID: userPool.userPoolId,
+        COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
       },
       timeout: cdk.Duration.seconds(10),
+      bundling: {
+        minify: false,
+        sourceMap: false,
+        target: 'node20',
+        externalModules: ['@aws-sdk/*'],
+      },
     });
     ordersTable.grantReadWriteData(ordersFn);
     productsTable.grantReadData(ordersFn);

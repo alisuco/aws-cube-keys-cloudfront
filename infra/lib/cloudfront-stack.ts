@@ -4,12 +4,15 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
-import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 
 export interface CloudFrontStackProps extends cdk.StackProps {
-  /** URL da API já implantada no projeto original, sem sufixo /api/products. */
+  /** URL da API (API Gateway) usada pelo behavior /api/*. */
   readonly apiBaseUrl: string;
+  /** ID do User Pool do Cognito criado na InfraStack. */
+  readonly userPoolId: string;
+  /** ID do Client do User Pool do Cognito criado na InfraStack. */
+  readonly userPoolClientId: string;
 }
 
 export class CloudFrontStack extends cdk.Stack {
@@ -53,39 +56,6 @@ export class CloudFrontStack extends cdk.Stack {
       },
     });
 
-    // ----- Amazon Cognito Auth -----
-    const userPool = new cognito.UserPool(this, 'CubeKeysUserPool', {
-      userPoolName: 'cube-keys-user-pool',
-      selfSignUpEnabled: true,
-      signInAliases: { email: true, username: false },
-      autoVerify: { email: true },
-      standardAttributes: {
-        fullname: { required: true, mutable: true },
-        email: { required: true, mutable: false },
-      },
-      passwordPolicy: {
-        minLength: 6,
-        requireLowercase: false,
-        requireUppercase: false,
-        requireDigits: false,
-        requireSymbols: false,
-      },
-      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-    });
-
-    const userPoolClient = userPool.addClient('CubeKeysUserPoolClient', {
-      userPoolClientName: 'cube-keys-client',
-      authFlows: {
-        userPassword: true,
-        userSrp: true,
-      },
-      accessTokenValidity: cdk.Duration.hours(1),
-      idTokenValidity: cdk.Duration.hours(1),
-      refreshTokenValidity: cdk.Duration.days(30),
-      enableTokenRevocation: true,
-    });
-
     // Deploy único combinando arquivos estáticos do frontend e o config.js gerado dinamicamente
     new s3deploy.BucketDeployment(this, 'DeploySite', {
       sources: [
@@ -96,8 +66,8 @@ export class CloudFrontStack extends cdk.Stack {
             `window.CUBE_API_BASE_URL = window.location.origin;\n\n` +
             `window.CUBE_COGNITO_CONFIG = {\n` +
             `  region: '${this.region}',\n` +
-            `  userPoolId: '${userPool.userPoolId}',\n` +
-            `  clientId: '${userPoolClient.userPoolClientId}'\n` +
+            `  userPoolId: '${props.userPoolId}',\n` +
+            `  clientId: '${props.userPoolClientId}'\n` +
             `};\n`,
         ),
       ],
@@ -112,12 +82,12 @@ export class CloudFrontStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, 'UserPoolId', {
-      value: userPool.userPoolId,
+      value: props.userPoolId,
       description: 'ID do User Pool do Amazon Cognito',
     });
 
     new cdk.CfnOutput(this, 'UserPoolClientId', {
-      value: userPoolClient.userPoolClientId,
+      value: props.userPoolClientId,
       description: 'ID do Client do User Pool do Amazon Cognito',
     });
   }

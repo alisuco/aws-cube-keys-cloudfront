@@ -5,11 +5,12 @@ import { CloudFrontStack } from '../lib/cloudfront-stack';
 
 const app = new cdk.App();
 
-// Instancia o InfraStack (backend: DynamoDB, Lambdas, API Gateway, EventBridge)
+// Backend + Auth (DynamoDB, Lambdas, API Gateway, EventBridge, Cognito)
 const infra = new InfraStack(app, 'InfraStack');
 
-// Instancia o CloudFrontStack (frontend S3 + CloudFront + Cognito)
-// Conecta a URL da API gerada pelo InfraStack automaticamente
+// Frontend (S3 + CloudFront) consumindo API e Cognito da InfraStack
 new CloudFrontStack(app, 'CloudFrontStack', {
   apiBaseUrl: infra.apiBaseUrl,
+  userPoolId: infra.userPoolId,
+  userPoolClientId: infra.userPoolClientId,
 });

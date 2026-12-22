@@ -22,9 +22,15 @@ const COGNITO_USER_POOL_ID = process.env.COGNITO_USER_POOL_ID;
 const COGNITO_CLIENT_ID = process.env.COGNITO_CLIENT_ID;
 const AWS_REGION = process.env.AWS_REGION || 'us-east-1';
 
-// JWKS do Cognito para validação do JWT
-const JWKS_URI = `https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}/.well-known/jwks.json`;
-const jwks = createRemoteJWKSet(new URL(JWKS_URI));
+function getJwks() {
+  if (!COGNITO_USER_POOL_ID) {
+    throw new Error('COGNITO_USER_POOL_ID nao configurado');
+  }
+  const jwksUri = `https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}/.well-known/jwks.json`;
+  return createRemoteJWKSet(new URL(jwksUri));
+}
+
+let jwks;
 
 function reply(statusCode, body) {
   return {
@@ -37,22 +43,26 @@ function reply(statusCode, body) {
 // Valida o JWT do Cognito no header Authorization
 async function validateAuthToken(authHeader) {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return { valid: false, error: 'Token de autorização ausente ou inválido', status: 401 };
+    return { valid: false, error: 'Token de autorizacao ausente ou invalido', status: 401 };
+  }
+
+  if (!COGNITO_USER_POOL_ID || !COGNITO_CLIENT_ID) {
+    console.error('Configuracao Cognito ausente na Lambda de pedidos');
+    return { valid: false, error: 'Configuracao de autenticacao indisponivel', status: 500 };
   }
 
   const token = authHeader.slice(7).trim();
 
   try {
+    if (!jwks) jwks = getJwks();
     const { payload } = await jwtVerify(token, jwks, {
       issuer: `https://cognito-idp.${AWS_REGION}.amazonaws.com/${COGNITO_USER_POOL_ID}`,
       audience: COGNITO_CLIENT_ID,
     });
-
-    // Token válido: retorna o payload (contém sub, email, etc.)
     return { valid: true, payload };
   } catch (err) {
-    console.error('Erro na validação do JWT:', err.message);
-    return { valid: false, error: 'Token inválido ou expirado', status: 401 };
+    console.error('Erro na validacao do JWT:', err.message);
+    return { valid: false, error: 'Token invalido ou expirado', status: 401 };
   }
 }
 
