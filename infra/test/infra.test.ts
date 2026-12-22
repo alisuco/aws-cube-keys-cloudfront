@@ -1,7 +1,25 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { InfraStack } from '../lib/infra-stack';
 import { CloudFrontStack } from '../lib/cloudfront-stack';
+
+/** Lê um arquivo do asset empacotado pelo CDK durante o synth do teste. */
+function readAssetFile(
+  app: cdk.App,
+  stack: cdk.Stack,
+  assetKey: string,
+  fileName: string,
+): string | undefined {
+  const manifestPath = path.join(app.outdir, `${stack.artifactId}.assets.json`);
+  if (!fs.existsSync(manifestPath)) return undefined;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const entry = manifest.files?.[assetKey];
+  if (!entry) return undefined;
+  const filePath = path.join(app.outdir, entry.source.path, fileName);
+  return fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : undefined;
+}
 
 describe('InfraStack — catalogo', () => {
   const app = new cdk.App();
@@ -88,6 +106,40 @@ describe('InfraStack — pedidos', () => {
       }),
     });
   });
+
+  test('cria um unico User Pool e Client na InfraStack', () => {
+    template.resourceCountIs('AWS::Cognito::UserPool', 1);
+    template.resourceCountIs('AWS::Cognito::UserPoolClient', 1);
+  });
+
+  test('injeta o Cognito na OrdersFunction', () => {
+    const orders = Object.entries(template.findResources('AWS::Lambda::Function'))
+      .filter(([, fn]: any) => fn.Properties?.Environment?.Variables?.COGNITO_USER_POOL_ID);
+    expect(orders).toHaveLength(1);
+    const env = (orders[0][1] as any).Properties.Environment.Variables;
+    expect(env.COGNITO_USER_POOL_ID).toEqual({ Ref: expect.stringMatching(/CubeKeysUserPool/) });
+    expect(env.COGNITO_CLIENT_ID).toEqual({ Ref: expect.stringMatching(/CubeKeysUserPoolClient/) });
+  });
+
+  test('empacota jose no bundle da OrdersFunction (nao deixa require externo)', () => {
+    const orders = Object.entries(template.findResources('AWS::Lambda::Function'))
+      .filter(([, fn]: any) => fn.Properties?.Environment?.Variables?.COGNITO_USER_POOL_ID);
+    expect(orders).toHaveLength(1);
+    const s3Key: string = (orders[0][1] as any).Properties.Code.S3Key;
+    const assetKey = s3Key.replace(/\.zip$/, '');
+    const bundle = readAssetFile(app, stack, assetKey, 'index.js');
+    expect(bundle).toBeDefined();
+
+    const source = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'lambdas', 'orders', 'index.js'),
+      'utf8',
+    );
+    if (source.includes("require('jose')")) {
+      expect(bundle).not.toMatch(/require\(['"]jose['"]\)/);
+      expect(bundle).toContain('createRemoteJWKSet');
+      expect(bundle!.length).toBeGreaterThan(20_000);
+    }
+  });
 });
 
 describe('InfraStack — processador', () => {
@@ -159,6 +211,18 @@ describe('CloudFrontStack — front estatico', () => {
 
   test('publica o frontend e invalida todo o cache', () => {
     template.resourceCountIs('Custom::CDKBucketDeployment', 1);
+  });
+
+  test('gera o config.js com os IDs do Cognito recebidos por props', () => {
+    const deployment: any = Object.values(
+      template.findResources('Custom::CDKBucketDeployment'),
+    )[0];
+    // O segundo source sobrescreve o config.js do frontend com os IDs reais do Cognito.
+    const configKey = (deployment.Properties.SourceObjectKeys as string[])[1].replace(/\.zip$/, '');
+    const config = readAssetFile(app, stack, configKey, 'assets/js/config.js');
+    expect(config).toBeDefined();
+    expect(config).toContain("userPoolId: 'us-east-1_TESTPOOL'");
+    expect(config).toContain("clientId: 'test-client-id'");
   });
 
   test('expõe a URL da distribution como Output', () => {
