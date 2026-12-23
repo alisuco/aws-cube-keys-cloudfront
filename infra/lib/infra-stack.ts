@@ -15,14 +15,23 @@ import { Construct } from 'constructs';
 // Origem do front: GitHub Pages (projeto alisuco/aws-cube-keys).
 const GITHUB_PAGES_ORIGIN = 'https://alisuco.github.io';
 
-export interface InfraStackProps extends cdk.StackProps {}
+export interface InfraStackProps extends cdk.StackProps {
+  /**
+   * Override temporário (Opção A / Desafio 1): aponta a OrdersFunction para um User Pool
+   * já existente para alinhar com o config.js em cache no CloudFront.
+   * O config.js novo continua sendo gerado com o pool criado por esta stack.
+   * Remover após a expiração do cache + deploy --all (ver plano-desafio2.md).
+   */
+  readonly activeCognitoUserPoolId?: string;
+  readonly activeCognitoClientId?: string;
+}
 
 export class InfraStack extends cdk.Stack {
   /** URL base da API HTTP (sem sufixo /api/products). */
   public readonly apiBaseUrl: string;
-  /** ID do Cognito User Pool criado pela stack. */
+  /** ID do Cognito User Pool criado pela stack (fonte para o config.js). */
   public readonly userPoolId: string;
-  /** ID do Cognito User Pool Client criado pela stack. */
+  /** ID do Cognito User Pool Client criado pela stack (fonte para o config.js). */
   public readonly userPoolClientId: string;
 
   constructor(scope: Construct, id: string, props: InfraStackProps = {}) {
@@ -149,6 +158,11 @@ export class InfraStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
+    // Durante a Opção A, a OrdersFunction valida contra o pool antigo (cache do front).
+    // O config.js no S3 já aponta para o pool novo desta stack.
+    const ordersUserPoolId = props.activeCognitoUserPoolId ?? userPool.userPoolId;
+    const ordersUserPoolClientId = props.activeCognitoClientId ?? userPoolClient.userPoolClientId;
+
     const ordersFn = new nodejs.NodejsFunction(this, 'OrdersFunction', {
       runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, 'lambdas', 'orders', 'index.js'),
@@ -157,8 +171,8 @@ export class InfraStack extends cdk.Stack {
         ORDERS_TABLE: ordersTable.tableName,
         PRODUCTS_TABLE: productsTable.tableName,
         EVENT_BUS_NAME: 'default',
-        COGNITO_USER_POOL_ID: userPool.userPoolId,
-        COGNITO_CLIENT_ID: userPoolClient.userPoolClientId,
+        COGNITO_USER_POOL_ID: ordersUserPoolId,
+        COGNITO_CLIENT_ID: ordersUserPoolClientId,
       },
       timeout: cdk.Duration.seconds(10),
       bundling: {

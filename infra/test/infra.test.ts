@@ -121,6 +121,21 @@ describe('InfraStack — pedidos', () => {
     expect(env.COGNITO_CLIENT_ID).toEqual({ Ref: expect.stringMatching(/CubeKeysUserPoolClient/) });
   });
 
+  test('permite override temporário do Cognito na OrdersFunction (Opção A)', () => {
+    const app2 = new cdk.App();
+    const stack2 = new InfraStack(app2, 'OverrideStack', {
+      activeCognitoUserPoolId: 'us-east-1_OLDPOOL',
+      activeCognitoClientId: 'old-client-id',
+    });
+    const t = Template.fromStack(stack2);
+    const orders = Object.entries(t.findResources('AWS::Lambda::Function'))
+      .filter(([, fn]: any) => fn.Properties?.Environment?.Variables?.COGNITO_USER_POOL_ID);
+    expect(orders).toHaveLength(1);
+    const env = (orders[0][1] as any).Properties.Environment.Variables;
+    expect(env.COGNITO_USER_POOL_ID).toBe('us-east-1_OLDPOOL');
+    expect(env.COGNITO_CLIENT_ID).toBe('old-client-id');
+  });
+
   test('empacota jose no bundle da OrdersFunction (nao deixa require externo)', () => {
     const orders = Object.entries(template.findResources('AWS::Lambda::Function'))
       .filter(([, fn]: any) => fn.Properties?.Environment?.Variables?.COGNITO_USER_POOL_ID);
@@ -209,8 +224,20 @@ describe('CloudFrontStack — front estatico', () => {
     });
   });
 
-  test('publica o frontend e invalida todo o cache', () => {
+  test('publica o frontend sem invalidacao do CloudFront (SCP nega CreateInvalidation)', () => {
     template.resourceCountIs('Custom::CDKBucketDeployment', 1);
+    const deployment: any = Object.values(
+      template.findResources('Custom::CDKBucketDeployment'),
+    )[0];
+    expect(deployment.Properties.DistributionId).toBeUndefined();
+    expect(deployment.Properties.DistributionPaths).toBeUndefined();
+  });
+
+  test('mantem o User Pool antigo com RETAIN durante a transicao da Opção A', () => {
+    template.hasResource('AWS::Cognito::UserPool', {
+      DeletionPolicy: 'Retain',
+      UpdateReplacePolicy: 'Retain',
+    });
   });
 
   test('gera o config.js com os IDs do Cognito recebidos por props', () => {
