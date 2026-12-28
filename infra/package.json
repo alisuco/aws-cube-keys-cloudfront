@@ -5,9 +5,17 @@
     "build": "tsc",
     "watch": "tsc -w",
     "test": "jest",
-    "cdk": "cdk"
+    "cdk": "cdk",
+    "enrich": "tsx scripts/sync-kb-docs.ts $KB_SOURCE_BUCKET",
+    "enrich:knowledge": "echo 'OBSOLETO: use npm run enrich (sync-kb-docs.ts). A KB é alimentada pelo bucket S3 de fontes + StartIngestionJob.'",
+    "faq:pdf": "node scripts/generate-faq-pdf.js",
+    "sync-kb-docs": "tsx scripts/sync-kb-docs.ts $KB_SOURCE_BUCKET",
+    "geo:assets": "tsx scripts/generate-geo-assets.ts"
   },
   "devDependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1196.0",
+    "@aws-sdk/client-dynamodb": "^3.1196.0",
+    "@aws-sdk/lib-dynamodb": "^3.1196.0",
     "@swc/core": "^1.15.0",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30",
@@ -19,8 +27,13 @@
     "typescript": "~7.0.2"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-agent": "^3.1197.0",
+    "@aws-sdk/client-bedrock-agent-runtime": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-s3vectors": "^3.1197.0",
     "aws-cdk-lib": "^2.277.0",
     "constructs": "^10.5.0",
-    "jose": "^6.2.19"
+    "jose": "^6.2.19",
+    "pdfkit": "^0.21.0"
   }
 }

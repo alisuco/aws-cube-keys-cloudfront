@@ -9,6 +9,12 @@ const {
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TABLE_NAME = process.env.PRODUCTS_TABLE;
 
+function stripEmbedding(item) {
+  if (!item) return item;
+  const { embedding, ...rest } = item;
+  return rest;
+}
+
 function reply(statusCode, body) {
   return {
     statusCode,
@@ -33,12 +39,12 @@ exports.handler = async (event) => {
       if (!result.Item) {
         return reply(404, { error: 'Produto nao encontrado' });
       }
-      return reply(200, result.Item);
+      return reply(200, stripEmbedding(result.Item));
     }
 
     if (/^\/api\/products\/?$/.test(path)) {
       const result = await ddb.send(new ScanCommand({ TableName: TABLE_NAME }));
-      const items = (result.Items || []).sort((a, b) => a.id - b.id);
+      const items = (result.Items || []).sort((a, b) => a.id - b.id).map(stripEmbedding);
       return reply(200, items);
     }
 

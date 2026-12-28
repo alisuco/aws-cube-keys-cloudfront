@@ -4,15 +4,14 @@ import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
-import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 
 export interface CloudFrontStackProps extends cdk.StackProps {
   /** URL da API (API Gateway) usada pelo behavior /api/*. */
   readonly apiBaseUrl: string;
-  /** ID do User Pool do Cognito criado na InfraStack (usado no config.js novo). */
+  /** ID do User Pool do Cognito criado na InfraStack (mesmo usado pela OrdersFunction). */
   readonly userPoolId: string;
-  /** ID do Client do User Pool do Cognito criado na InfraStack (usado no config.js novo). */
+  /** ID do Client do User Pool do Cognito criado na InfraStack. */
   readonly userPoolClientId: string;
 }
 
@@ -57,43 +56,11 @@ export class CloudFrontStack extends cdk.Stack {
       },
     });
 
-    // User Pool antigo (us-east-1_WGyrMfKaq) foi criado nesta stack antes da migração.
-    // Mantido com RETAIN para não apagar usuários durante a Opção A (cache do CloudFront
-    // ainda serve o config.js antigo). REMOVER após limpeza final (ver plano-desafio2.md).
-    const legacyUserPool = new cognito.UserPool(this, 'CubeKeysUserPool', {
-      userPoolName: 'cube-keys-user-pool',
-      selfSignUpEnabled: true,
-      signInAliases: { email: true, username: false },
-      autoVerify: { email: true },
-      standardAttributes: {
-        fullname: { required: true, mutable: true },
-        email: { required: true, mutable: false },
-      },
-      passwordPolicy: {
-        minLength: 6,
-        requireLowercase: false,
-        requireUppercase: false,
-        requireDigits: false,
-        requireSymbols: false,
-      },
-      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
-    });
-    legacyUserPool.addClient('CubeKeysUserPoolClient', {
-      userPoolClientName: 'cube-keys-client',
-      authFlows: {
-        userPassword: true,
-        userSrp: true,
-      },
-      accessTokenValidity: cdk.Duration.hours(1),
-      idTokenValidity: cdk.Duration.hours(1),
-      refreshTokenValidity: cdk.Duration.days(30),
-      enableTokenRevocation: true,
-    });
-    legacyUserPool.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+    // User Pool antigo (us-east-1_WGyrMfKaq) foi removido desta stack no encerramento da Opção A.
+    // O sistema agora utiliza exclusivamente o User Pool unificado criado na InfraStack.
 
-    // Deploy estático + config.js (pool NOVO). Omitimos completamente a prop distribution
-    // e distributionPaths para evitar que o CDK crie o Custom Resource de invalidação do CloudFront.
+    // Deploy estático + config.js com o User Pool unificado da InfraStack.
+    // Invalidação automática de /* habilitada após liberação da SCP na conta.
     new s3deploy.BucketDeployment(this, 'DeploySite', {
       sources: [
         s3deploy.Source.asset(path.join(__dirname, '..', '..', 'frontend')),
@@ -109,6 +76,8 @@ export class CloudFrontStack extends cdk.Stack {
         ),
       ],
       destinationBucket: siteBucket,
+      distribution: distribution,
+      distributionPaths: ['/*'],
     });
 
     new cdk.CfnOutput(this, 'DistributionUrl', {

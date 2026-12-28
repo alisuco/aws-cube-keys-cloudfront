@@ -1,6 +1,7 @@
 *.js
 !jest.config.js
 !lib/lambdas/**/*.js
+!scripts/generate-faq-pdf.js
 *.d.ts
 node_modules
 
