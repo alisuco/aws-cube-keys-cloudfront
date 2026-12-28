@@ -86,6 +86,12 @@ Os arquivos locais funcionam como **fonte versionada/atalho de bootstrap**. Em p
 - `frontend/data/knowledge/faq.json` — FAQ/base de conhecimento versionada (também publicada no site).
 - `docs/Cube-Keys-FAQ.pdf` — versão PDF do FAQ.
 
+### Por que manter o JSON no backend? (Decisões de Arquitetura)
+Embora os dados residam no DynamoDB e no S3 para execução, o arquivo `infra/data/products.json` é mantido para:
+- **Auditoria e Versionamento:** Todo histórico de mudanças no catálogo (preços, títulos, categorias) fica registrado no Git.
+- **Automação (GitOps):** O arquivo é a "receita" para gerar automaticamente os artefatos de **GEO** (`sitemap.xml`, `llms.txt`, `catalog-geo.json`) e para alimentar os scripts de sincronização da Knowledge Base.
+- **Segurança e Integridade:** Garante que o catálogo que alimenta a IA e o banco de dados seja exatamente o mesmo que está documentado no repositório, evitando divergências entre o que o cliente vê e o que o Chavinho recomenda.
+
 ### Opção A — Atualizar via código/deploy (GitOps)
 1. Edite `infra/data/products.json` e/ou `frontend/data/knowledge/faq.json`.
 2. Faça deploy da infraestrutura/frontend:
