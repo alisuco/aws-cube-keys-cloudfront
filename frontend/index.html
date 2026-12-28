@@ -3,57 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cube Keys | Home - Vitrine de Jogos</title>
+  <title>Cube Keys | Loja Digital de Chaves de Jogos</title>
+  <meta name="description" content="Cube Keys - Sua loja digital de chaves de jogos para PC e consoles. 99 títulos com entrega digital, busca semântica inteligente e assistente virtual Chavinho. Compre chaves originais Steam, EA App, Epic Games e mais.">
+  <link rel="canonical" href="https://d310jkdyqbxbbb.cloudfront.net/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cube Keys | Loja Digital de Chaves de Jogos">
+  <meta property="og:description" content="Sua loja digital de chaves de jogos para PC e consoles. 99 títulos com entrega digital, busca semântica e assistente virtual Chavinho.">
+  <meta property="og:url" content="https://d310jkdyqbxbbb.cloudfront.net/">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Cube Keys | Loja Digital de Chaves de Jogos">
+  <meta name="twitter:description" content="Sua loja digital de chaves de jogos para PC e consoles. 99 títulos com entrega digital, busca semântica e assistente virtual Chavinho.">
+
+  <!-- JSON-LD estruturado -->
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":["Organization","Store"],"name":"Cube Keys","url":"https://d310jkdyqbxbbb.cloudfront.net/","description":"Loja digital de chaves de jogos para PC e consoles com busca semântica e assistente virtual Chavinho.","contactPoint":{"@type":"ContactPoint","email":"suporte@cubekeys.com.br","contactType":"customer service","availableLanguage":["Portuguese"],"areaServed":"BR"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Cube Keys","url":"https://d310jkdyqbxbbb.cloudfront.net/","description":"Loja digital de chaves de jogos com busca semântica e assistente virtual Chavinho.","inLanguage":"pt-BR","potentialAction":{"@type":"SearchAction","target":"https://d310jkdyqbxbbb.cloudfront.net/?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
+
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body>
 
- <header class="header">
+<header class="header">
   <div class="container header-container">
     <div class="logo">
       <h1>Cube <span>Keys</span></h1>
     </div>
     <nav>
       <a href="index.html" class="active">Home</a>
-      <a href="pages/carrinho.html">Carrinho (<span id="cart-count">0</span>)</a>
+      <a href="pages/carrinho.html" class="nav-cart"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Carrinho <span id="cart-count">0</span></a>
       <a href="pages/como-fiz.html">Como Fiz</a>
       <a href="pages/login.html" id="auth-nav-link">Entrar</a>
     </nav>
   </div>
 </header>
 
-  <main class="container">
-    <section class="controls-section">
-      <div class="search-box">
-        <input type="text" id="search-input" placeholder="Buscar jogo por nome...">
-      </div>
-      
-      <div class="filter-box">
-        <select id="category-filter">
-          <option value="todos">Todas as Categorias</option>
-          <option value="RPG">RPG</option>
-          <option value="Esportes">Esportes</option>
-          <option value="Ação">Ação</option>
-          <option value="FPS">FPS</option>
-          <option value="Terror">Terror</option>
-        </select>
-      </div>
-    </section>
-
-    <section class="products-section">
-      <div id="products-grid" class="products-grid">
-
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container">
-      <p>&copy; 2026 Cube Keys — Projeto para o Bootcamp AI/R</p>
+<main class="container">
+  <section class="controls-section">
+    <div class="search-box">
+      <label for="search-input" class="sr-only">Buscar jogos</label>
+      <input type="text" id="search-input" placeholder="Buscar jogo por nome, gênero, plataforma..." autocomplete="off">
     </div>
-  </footer>
+    
+    <div class="filter-box">
+      <label for="category-filter" class="sr-only">Filtrar por categoria</label>
+      <select id="category-filter">
+        <option value="todos">Todas as Categorias</option>
+      </select>
+    </div>
+  </section>
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/app.js"></script>
+  <section class="products-section">
+    <div id="products-grid" class="products-grid" role="list" aria-label="Catálogo de jogos">
+      <!-- Produtos injetados via JS -->
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <p>&copy; 2026 Cube Keys — Projeto para o Bootcamp AI/R</p>
+  </div>
+</footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/app.js"></script>
+
 </body>
 </html>

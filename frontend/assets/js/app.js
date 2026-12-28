@@ -50,6 +50,29 @@ function clearAuthUser() {
   localStorage.removeItem(AUTH_USER_KEY);
 }
 
+// Verifica localmente se o idToken JWT já expirou (evita enviar token morto)
+function isIdTokenExpired(idToken) {
+  try {
+    const payload = idToken.split('.')[1];
+    if (!payload) return false;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(escape(atob(base64)));
+    const { exp } = JSON.parse(json);
+    return typeof exp === 'number' && exp <= Math.floor(Date.now() / 1000) + 30;
+  } catch {
+    return false;
+  }
+}
+
+function handleAuthExpired() {
+  clearAuthUser();
+  showToast('Sua sessão expirou. Faça login novamente para concluir a compra.', 'error');
+  const error = new Error('Sessão expirada');
+  error.status = 401;
+  error.authExpired = true;
+  return error;
+}
+
 // Chamada à API com tratamento de erro padronizado e envio de token JWT se disponível
 async function api(path, options = {}) {
   if (!API_BASE_URL) {
@@ -58,12 +81,14 @@ async function api(path, options = {}) {
   const headers = options.headers || {};
   const user = getAuthUser();
   if (user && user.idToken) {
+    if (isIdTokenExpired(user.idToken)) throw handleAuthExpired();
     headers['Authorization'] = `Bearer ${user.idToken}`;
   }
   options.headers = headers;
 
   const response = await fetch(`${API_BASE_URL}/api${path}`, options);
   if (!response.ok) {
+    if (response.status === 401) throw handleAuthExpired();
     const error = new Error(`Erro ${response.status} em ${path}`);
     error.status = response.status;
     throw error;
@@ -179,10 +204,19 @@ async function initHome() {
   const searchInput = document.getElementById('search-input');
   const categoryFilter = document.getElementById('category-filter');
   let allProducts = [];
+  let currentProducts = [];
+  let searchTimer = null;
+  let searchRequestId = 0;
 
   try {
     allProducts = await api('/products');
+    currentProducts = allProducts;
     renderProducts(allProducts);
+
+    // Preencher filtro de categorias dinamicamente
+    const categories = [...new Set(allProducts.map(p => p.category).filter(Boolean))].sort();
+    categoryFilter.innerHTML = '<option value="todos">Todas as Categorias</option>' +
+      categories.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join("");
   } catch (error) {
     console.error(error);
     productsGrid.innerHTML =
@@ -190,6 +224,7 @@ async function initHome() {
   }
 
   function renderProducts(products) {
+    currentProducts = products;
     productsGrid.innerHTML = '';
     if (products.length === 0) {
       productsGrid.innerHTML =
@@ -200,14 +235,14 @@ async function initHome() {
     products.forEach((product) => {
       const card = document.createElement('div');
       card.className = 'card';
-      const pageLink = `pages/produto.html?id=${encodeURIComponent(product.id)}`;
+      const pageLink = product.url || `pages/produto.html?id=${encodeURIComponent(product.id)}`;
 
       card.innerHTML = `
-        <a href="${pageLink}"><img src="${esc(product.image)}" alt="${esc(product.title)}" loading="lazy"></a>
+        ${product.image ? `<a href="${pageLink}"><img src="${esc(product.image)}" alt="${esc(product.imageAlt || product.title)}" loading="lazy" onerror="this.style.display='none'"></a>` : `<div class="card-image-placeholder" style="grid-column: 1/-1; text-align: center; color: var(--text-muted); font-size: 0.9rem; padding: 1rem;">Sem capa disponível</div>`}
         <div class="card-content">
           <span class="card-tag">${esc(product.category)} • ${esc(product.platform)}</span>
           <h3><a href="${pageLink}" style="color: inherit; text-decoration: none;">${esc(product.title)}</a></h3>
-          <p>${esc(product.description)}</p>
+          <p>${esc(product.descriptionRich || product.description)}</p>
           <div class="card-footer">
             <span class="price">${formatPrice(effectivePrice(product))}</span>
             <button class="btn-buy" data-id="${esc(product.id)}">Adicionar</button>
@@ -221,24 +256,77 @@ async function initHome() {
   productsGrid.addEventListener('click', (event) => {
     const button = event.target.closest('.btn-buy');
     if (!button) return;
-    const product = allProducts.find((p) => p.id === Number(button.dataset.id));
+    const product = currentProducts.find((p) => String(p.id) === String(button.dataset.id))
+      || allProducts.find((p) => String(p.id) === String(button.dataset.id));
     if (product) addProductToCart(product);
   });
 
-  function applyFilters() {
+  function applyLocalFilters() {
     const term = searchInput.value.toLowerCase().trim();
     const cat = categoryFilter.value;
     const filtered = allProducts.filter((p) => {
       const matchTerm =
-        p.title.toLowerCase().includes(term) || p.description.toLowerCase().includes(term);
+        !term ||
+        p.title.toLowerCase().includes(term) ||
+        (p.description || '').toLowerCase().includes(term) ||
+        (p.descriptionRich || '').toLowerCase().includes(term) ||
+        (p.category || '').toLowerCase().includes(term);
       const matchCat = cat === 'todos' || p.category === cat;
       return matchTerm && matchCat;
     });
     renderProducts(filtered);
   }
 
-  searchInput.addEventListener('input', applyFilters);
-  categoryFilter.addEventListener('change', applyFilters);
+  async function applySemanticSearch() {
+    const term = searchInput.value.trim();
+    const cat = categoryFilter.value;
+    if (term.length < 3) {
+      applyLocalFilters();
+      return;
+    }
+
+    const reqId = ++searchRequestId;
+    productsGrid.innerHTML = '<div class="search-loading" aria-label="Carregando"><span></span><span></span><span></span></div>';
+    try {
+      const data = await api('/search', {
+        method: 'POST',
+        body: JSON.stringify({ query: term }),
+      });
+      if (reqId !== searchRequestId) return;
+      if (searchInput.value.trim() !== term) {
+        applyLocalFilters();
+        return;
+      }
+      let results = (data.results || []).map(({ score, ...p }) => p);
+      const activeCat = categoryFilter.value;
+      if (activeCat !== 'todos') results = results.filter((p) => p.category === activeCat);
+      renderProducts(results);
+    } catch (err) {
+      if (reqId !== searchRequestId) return;
+      console.warn('Busca semântica falhou, usando filtro local:', err);
+      applyLocalFilters();
+    }
+  }
+
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const term = searchInput.value.trim();
+    if (term.length < 3) {
+      searchRequestId++; // invalida respostas semânticas em voo
+      applyLocalFilters();
+      return;
+    }
+    searchTimer = setTimeout(applySemanticSearch, 450);
+  });
+  categoryFilter.addEventListener('change', () => {
+    clearTimeout(searchTimer);
+    const term = searchInput.value.trim();
+    if (term.length >= 3) applySemanticSearch();
+    else {
+      searchRequestId++;
+      applyLocalFilters();
+    }
+  });
 }
 
 // -------------------------------------------------------------
@@ -298,18 +386,58 @@ async function initProduto() {
         <div class="product-trailer-box">
           <h3 class="product-trailer-title">Trailer Oficial</h3>
           <div class="product-trailer-frame">
-            <iframe
-              src="https://www.youtube.com/embed/${encodeURIComponent(product.trailer)}"
-              title="Trailer de ${esc(product.title)}"
-              frameborder="0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowfullscreen
-              loading="lazy"
-            ></iframe>
+            ${(String(product.trailer).startsWith('http'))
+              ? `<video controls preload="metadata" poster="${esc(product.image || '')}" style="width:100%;height:100%;border:0;">
+                   <source src="${esc(product.trailer)}" type="video/mp4">
+                   Seu navegador não suporta vídeo.
+                 </video>`
+              : `<iframe
+                  src="https://www.youtube.com/embed/${encodeURIComponent(product.trailer)}"
+                  title="Trailer de ${esc(product.title)}"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen
+                  loading="lazy"></iframe>`}
           </div>
         </div>
       ` : ''}
     `;
+
+    // JSON-LD (GEO) para pagina de produto — atributos fiéis ao catalogo
+    try {
+      const additionalProperty = [
+        { '@type': 'PropertyValue', name: 'Categoria', value: String(product.category || '') },
+        { '@type': 'PropertyValue', name: 'Plataforma de ativação', value: String(product.platform || '') }
+      ];
+      if (product.steamAppId != null) {
+        additionalProperty.push({ '@type': 'PropertyValue', name: 'App ID Steam', value: String(product.steamAppId) });
+      }
+      const ld = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: product.title,
+        sku: `CK-${product.steamAppId || product.id}`,
+        description: product.descriptionRich || product.description,
+        image: product.image,
+        category: product.category,
+        additionalProperty,
+        offers: {
+          '@type': 'Offer',
+          url: window.location.href,
+          priceCurrency: 'BRL',
+          price: Number(effectivePrice(product)).toFixed(2),
+          availability: 'https://schema.org/InStock',
+          itemCondition: 'https://schema.org/NewCondition'
+        }
+      };
+      const existing = document.getElementById('product-jsonld');
+      if (existing) existing.remove();
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.id = 'product-jsonld';
+      script.textContent = JSON.stringify(ld);
+      document.head.appendChild(script);
+    } catch (_) {}
 
     document.getElementById('add-detail-btn').addEventListener('click', () => {
       addProductToCart(product);
@@ -514,6 +642,13 @@ function initCheckout() {
       pollOrder(orderId, container);
     } catch (error) {
       console.error(error);
+      if (error.authExpired) {
+        const inPages = window.location.pathname.includes('/pages/');
+        window.location.href = inPages
+          ? 'login.html?next=checkout.html'
+          : 'pages/login.html?next=checkout.html';
+        return;
+      }
       showToast('Não foi possível criar o pedido. Tente novamente.', 'error');
       submitButton.disabled = false;
       submitButton.textContent = 'Finalizar Compra e Gerar Chaves';
@@ -599,6 +734,16 @@ function initSignup() {
 
     if (password !== password2) {
       showToast('As senhas não conferem.', 'error');
+      return;
+    }
+    if (
+      password.length < 12 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    ) {
+      showToast('A senha deve ter no mínimo 12 caracteres, com letra maiúscula, minúscula, número e símbolo.', 'error');
       return;
     }
 
@@ -711,12 +856,15 @@ function initPasswordToggles() {
       const input = document.getElementById(targetId);
       if (!input) return;
 
+      const icon = btn.querySelector('i');
       if (input.type === 'password') {
         input.type = 'text';
-        btn.textContent = '🔒';
+        if (icon) { icon.classList.remove('fa-eye'); icon.classList.add('fa-eye-slash'); }
+        btn.setAttribute('aria-label', 'Ocultar senha');
       } else {
         input.type = 'password';
-        btn.textContent = '👁️';
+        if (icon) { icon.classList.remove('fa-eye-slash'); icon.classList.add('fa-eye'); }
+        btn.setAttribute('aria-label', 'Mostrar senha');
       }
     });
   });
@@ -725,8 +873,139 @@ function initPasswordToggles() {
 // -------------------------------------------------------------
 // Inicialização
 // -------------------------------------------------------------
+
+function initChavinhoWidget() {
+  // evita duplicar
+  if (document.querySelector('.chavinho-widget')) return;
+  // não mostra na página dedicada de chat
+  if (window.location.pathname.endsWith('/chat.html') || window.location.pathname.endsWith('chat.html')) return;
+
+  const widget = document.createElement('div');
+  widget.className = 'chavinho-widget';
+  widget.innerHTML = `
+    <button class="chavinho-launcher" type="button" aria-label="Abrir Chavinho">
+      <span class="chat-fab-icon"><i class="fa-solid fa-comments" aria-hidden="true"></i></span>
+      <span class="chat-fab-label">Chavinho</span>
+    </button>
+    <div class="chavinho-panel" role="dialog" aria-label="Chavinho assistente virtual">
+      <div class="chavinho-panel-header">
+        <div>
+          <div class="chavinho-panel-title">Chavinho</div>
+          <div class="chavinho-panel-sub">Assistente virtual da Cube Keys</div>
+        </div>
+        <button class="chavinho-close" type="button" aria-label="Minimizar">✕</button>
+      </div>
+      <div class="chavinho-messages">
+        <div class="chavinho-msg bot">Olá! Eu sou o Chavinho. Como posso te ajudar a encontrar o jogo perfeito hoje?</div>
+      </div>
+      <div class="chavinho-input">
+        <input type="text" placeholder="Digite sua mensagem..." />
+        <button type="button">Enviar</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(widget);
+
+  const launcher = widget.querySelector('.chavinho-launcher');
+  const closeBtn = widget.querySelector('.chavinho-close');
+  const messages = widget.querySelector('.chavinho-messages');
+  const input = widget.querySelector('.chavinho-input input');
+  const sendBtn = widget.querySelector('.chavinho-input button');
+
+  launcher.addEventListener('click', () => {
+    widget.classList.remove('minimized');
+    widget.classList.add('open');
+    input.focus();
+  });
+  closeBtn.addEventListener('click', () => {
+    widget.classList.remove('open');
+    widget.classList.add('minimized');
+  });
+
+  function renderChatMarkdown(raw) {
+    const escapeHtml = (s) => String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    const inline = (s) => escapeHtml(s)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+    let html = '';
+    let inUl = false;
+    let inOl = false;
+    const closeLists = () => {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      if (inOl) { html += '</ol>'; inOl = false; }
+    };
+    for (const line of lines) {
+      const ul = line.match(/^\s*[-*]\s+(.*)$/);
+      const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+      if (ul) {
+        if (!inUl) { closeLists(); html += '<ul>'; inUl = true; }
+        html += `<li>${inline(ul[1])}</li>`;
+        continue;
+      }
+      if (ol) {
+        if (!inOl) { closeLists(); html += '<ol>'; inOl = true; }
+        html += `<li>${inline(ol[1])}</li>`;
+        continue;
+      }
+      closeLists();
+      if (line.trim() === '') {
+        if (html && !html.endsWith('<br>')) html += '<br>';
+      } else {
+        html += `<p>${inline(line)}</p>`;
+      }
+    }
+    closeLists();
+    return html || '<p></p>';
+  }
+
+  function addMsg(text, who, opts = {}) {
+    const div = document.createElement('div');
+    div.className = 'chavinho-msg ' + who;
+    if (opts.markdown) {
+      div.innerHTML = renderChatMarkdown(text);
+    } else {
+      div.textContent = text;
+    }
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  async function send() {
+    const msg = input.value.trim();
+    if (!msg) return;
+    addMsg(msg, 'user');
+    input.value = '';
+    const loading = addMsg('Pensando...', 'bot');
+    try {
+      const baseUrl = window.CUBE_API_BASE_URL || window.location.origin;
+      const resp = await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await resp.json();
+      const reply = resp.ok ? (data.reply || 'Sem resposta.') : (data.error || 'Erro ao responder.');
+      loading.innerHTML = renderChatMarkdown(reply);
+    } catch (e) {
+      loading.textContent = 'Erro de conexão com o assistente.';
+    }
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  sendBtn.addEventListener('click', send);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   updateCartCount();
+  initChavinhoWidget();
   updateAuthNav();
   initHome();
   initProduto();

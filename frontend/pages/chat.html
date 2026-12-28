@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cube Keys | Assistente Virtual</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+
+ <header class="header">
+  <div class="container header-container">
+    <div class="logo">
+      <h1>Cube <span>Keys</span></h1>
+    </div>
+    <nav>
+      <a href="../index.html">Home</a>
+      <a href="carrinho.html" class="nav-cart"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Carrinho <span id="cart-count">0</span></a>
+      <a href="como-fiz.html">Como Fiz</a>
+      <a href="login.html" id="auth-nav-link">Entrar</a>
+    </nav>
+  </div>
+</header>
+
+  <main class="container">
+    <div class="chat-container">
+      <div class="chat-header">
+        <h2>Chavinho</h2>
+        <p>Tire dúvidas sobre o catálogo, peça recomendações ou consulte preços em tempo real.</p>
+      </div>
+
+      <div id="chat-messages" class="chat-messages">
+        <div class="message assistant">
+          Olá! Eu sou o Chavinho, assistente virtual da Cube Keys. Como posso te ajudar a encontrar o jogo perfeito hoje?
+        </div>
+      </div>
+
+      <div class="suggestions">
+        <span class="suggestion-chip" onclick="sendSuggestion('Quais são os melhores jogos de RPG?')">🎮 Melhores RPGs</span>
+        <span class="suggestion-chip" onclick="sendSuggestion('Tem jogos em promoção?')">🔥 Jogos em promoção</span>
+        <span class="suggestion-chip" onclick="sendSuggestion('Me recommende um jogo de terror para jogar hoje')">👻 Sugestão de Terror</span>
+      </div>
+
+      <div class="chat-input-area">
+        <input type="text" id="chat-input" placeholder="Digite sua dúvida ou pedido de recomendação..." onkeydown="handleKey(event)">
+        <button onclick="sendMessage()">Enviar</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 Cube Keys — Projeto para o Bootcamp AI/R</p>
+    </div>
+  </footer>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/app.js"></script>
+  <script>
+    function sendSuggestion(text) {
+      document.getElementById('chat-input').value = text;
+      sendMessage();
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter') sendMessage();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      const messagesDiv = document.getElementById('chat-messages');
+      messagesDiv.innerHTML += `<div class="message user">${escapeHtml(msg)}</div>`;
+      input.value = '';
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      // Mensagem de loading
+      const loadingId = 'loading-' + Date.now();
+      messagesDiv.innerHTML += `<div id="${loadingId}" class="message assistant">Pensando...</div>`;
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+      try {
+        const baseUrl = window.CUBE_API_BASE_URL || window.location.origin;
+        const resp = await fetch(`${baseUrl}/api/chat`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ message: msg })
+        });
+        const data = await resp.json();
+        
+        document.getElementById(loadingId).remove();
+        if (resp.ok) {
+          messagesDiv.innerHTML += `<div class="message assistant">${escapeHtml(data.reply || 'Sem resposta')}</div>`;
+        } else {
+          messagesDiv.innerHTML += `<div class="message assistant" style="color:#f87171;">Erro: ${escapeHtml(data.error || 'Falha ao processar chat')}</div>`;
+        }
+      } catch (err) {
+        document.getElementById(loadingId).remove();
+        messagesDiv.innerHTML += `<div class="message assistant" style="color:#f87171;">Erro de conexão com o assistente.</div>`;
+      }
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>
