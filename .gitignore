@@ -1,17 +1,36 @@
 node_modules/
 cdk.out/
-.env
 *.js.map
 infra/**/*.js
 infra/**/*.d.ts
 !infra/jest.config.js
 !infra/lib/lambdas/**/*.js
 
-# Agent instructions (local only)
+# Agent instructions e ferramentas locais (nao versionar)
 AGENTS.md
 **/AGENTS.md
+CLAUDE.md
+**/CLAUDE.md
+.claude/
+.opencode/
+.gitnexus/
+.vscode/
+.idea/
 
 # Planos internos (local only)
 PLANO.md
 PLANO-AUTH.md
 PLANO-CONFIRMACAO.md
+plano-desafio2.md
+
+# Artefatos de ambiente, credenciais e sistema operacional
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+aws-exports*.js
+cdk.context.json
+*.log
+.DS_Store
+Thumbs.db
