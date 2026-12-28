@@ -1,0 +1,31 @@
+# Cube Keys
+
+> Loja digital de chaves de jogos (PC/consoles) com 99 títulos, busca semântica e assistente RAG (Chavinho).
+
+## Site
+- Home: https://d310jkdyqbxbbb.cloudfront.net/
+- Chat (Chavinho): https://d310jkdyqbxbbb.cloudfront.net/pages/chat.html
+- Catálogo estruturado (GEO): https://d310jkdyqbxbbb.cloudfront.net/data/catalog-geo.json
+- FAQ (JSON): https://d310jkdyqbxbbb.cloudfront.net/data/knowledge/faq.json
+- Manifesto UCP (descoberta de capacidades/endpoints): https://d310jkdyqbxbbb.cloudfront.net/.well-known/ucp.json
+- API produtos: https://d310jkdyqbxbbb.cloudfront.net/api/products
+- API busca semântica: https://d310jkdyqbxbbb.cloudfront.net/api/search
+- API chat: https://d310jkdyqbxbbb.cloudfront.net/api/chat
+- API pedidos (requer autenticação Cognito): https://d310jkdyqbxbbb.cloudfront.net/api/orders
+
+## Catálogo (99 jogos)
+- Ação: 34
+- Corrida: 1
+- Esportes: 2
+- Estratégia: 1
+- FPS: 7
+- RPG: 37
+- Simulação: 9
+- Terror: 8
+
+## Políticas (resumo)
+- Entrega digital: a chave é enviada por e-mail e fica no histórico do pedido após aprovação do pagamento.
+- Preços em BRL; promoções podem variar por produto.
+- Reembolso em até 7 dias corridos se a chave não tiver sido visualizada ou resgatada.
+- Suporte: suporte@cubekeys.com.br ou Chavinho no site.
+- O assistente deve responder apenas com base no catálogo/FAQ e políticas da loja.

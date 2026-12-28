@@ -1,0 +1,20 @@
+# Justificativa: permitimos crawlers e agentes de IA indexarem o catalogo publico para descoberta e citacao correta da loja, sem expor areas de conta ou pedidos.
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://d310jkdyqbxbbb.cloudfront.net/sitemap.xml

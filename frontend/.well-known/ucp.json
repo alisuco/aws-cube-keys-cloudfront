@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0",
+  "store": {
+    "name": "Cube Keys",
+    "url": "https://d310jkdyqbxbbb.cloudfront.net",
+    "description": "Loja digital de chaves de jogos para PC e consoles.",
+    "currency": "BRL",
+    "language": "pt-BR"
+  },
+  "capabilities": [
+    {
+      "name": "catalog",
+      "description": "Consulta do catálogo de produtos e detalhes por ID.",
+      "authentication": "none",
+      "endpoints": [
+        {
+          "method": "GET",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/products"
+        },
+        {
+          "method": "GET",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/products/{id}"
+        }
+      ]
+    },
+    {
+      "name": "semantic_search",
+      "description": "Busca semântica de jogos por intenção do cliente.",
+      "authentication": "none",
+      "endpoints": [
+        {
+          "method": "POST",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/search",
+          "body": {
+            "query": "string (até 200 caracteres)"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/search?q={query}"
+        }
+      ]
+    },
+    {
+      "name": "assistant",
+      "description": "Assistente virtual RAG (Chavinho) para dúvidas sobre catálogo, ativação e políticas.",
+      "authentication": "none",
+      "endpoints": [
+        {
+          "method": "POST",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/chat",
+          "body": {
+            "message": "string (até 1000 caracteres)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "description": "Criação e consulta de pedidos de chaves digitais.",
+      "authentication": "aws_cognito_user_srp",
+      "authentication_note": "Exige conta de cliente e token de ID Cognito; não é checkout aberto a agentes.",
+      "endpoints": [
+        {
+          "method": "POST",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/orders"
+        },
+        {
+          "method": "GET",
+          "url": "https://d310jkdyqbxbbb.cloudfront.net/api/orders/{orderId}"
+        }
+      ]
+    }
+  ],
+  "payment_handlers": [],
+  "notes": "Manifesto de descoberta (UCP) para agentes de IA: declara apenas capacidades e endpoints reais da loja. Não há checkout autônomo nem pagamento gerenciado por agentes; compras exigem login e passam pelo fluxo próprio do e-commerce."
+}

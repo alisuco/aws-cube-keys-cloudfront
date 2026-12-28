@@ -1,0 +1,100 @@
+[
+  {
+    "id": "faq-01",
+    "type": "faq",
+    "title": "O que eu estou comprando exatamente?",
+    "content": "Você está adquirindo uma chave de ativação digital (CD Key) oficial e original. Não enviamos caixas, discos ou mídias físicas pelos Correios; todo o processo é 100% digital.",
+    "tags": ["produto", "chave", "digital", "cd key", "entrega"]
+  },
+  {
+    "id": "faq-02",
+    "type": "faq",
+    "title": "As chaves são originais e seguras?",
+    "content": "Sim. Todas as nossas chaves são adquiridas diretamente de distribuidores oficiais e desenvolvedoras autorizadas. Sua conta não corre risco de banimento ao ativar nossos produtos.",
+    "tags": ["segurança", "original", "oficial", "banimento"]
+  },
+  {
+    "id": "faq-03",
+    "type": "faq",
+    "title": "Em quais plataformas posso ativar os jogos?",
+    "content": "Cada produto em nossa loja indica claramente a plataforma de ativação na página de descrição (ex: Steam, EA App, Ubisoft Connect, GOG). Certifique-se de verificar a plataforma antes de finalizar a compra.",
+    "tags": ["plataforma", "steam", "ea app", "ubisoft", "ativação"]
+  },
+  {
+    "id": "faq-04",
+    "type": "faq",
+    "title": "As chaves possuem trava de região (Region Lock)?",
+    "content": "A maioria das nossas chaves possui ativação global ou é específica para a América Latina/Brasil. Caso algum jogo tenha restrição regional, essa informação estará destacada na página do produto.",
+    "tags": ["região", "region lock", "global", "brasil"]
+  },
+  {
+    "id": "faq-05",
+    "type": "faq",
+    "title": "Quais são as formas de pagamento aceitas?",
+    "content": "Aceitamos pagamentos via Pix (com aprovação imediata) e Cartão de Crédito. O boleto pode estar disponível dependendo da campanha.",
+    "tags": ["pagamento", "pix", "cartão", "boleto"]
+  },
+  {
+    "id": "faq-06",
+    "type": "faq",
+    "title": "Quanto tempo demora para eu receber minha chave?",
+    "content": "Pix e Cartão de Crédito: o envio é automático e ocorre em até poucos minutos após a confirmação do pagamento. A chave aparece no e-mail cadastrado e também no histórico do pedido.",
+    "tags": ["entrega", "prazo", "receber", "pix", "cartão"]
+  },
+  {
+    "id": "faq-07",
+    "type": "faq",
+    "title": "Onde encontro a chave que comprei?",
+    "content": "Assim que o pagamento for aprovado, você recebe a chave no e-mail cadastrado na compra. Você também pode acompanhar o status do pedido no site.",
+    "tags": ["pedido", "chave", "email", "histórico"]
+  },
+  {
+    "id": "faq-08",
+    "type": "faq",
+    "title": "Como faço para ativar minha chave?",
+    "content": "Abra o aplicativo ou site da plataforma correspondente ao jogo (ex: Steam, EA App). Faça login na sua conta, procure por 'Ativar um produto' ou 'Resgatar código', cole a chave exatamente como enviada e confirme. O jogo será adicionado à sua biblioteca.",
+    "tags": ["ativar", "resgatar", "steam", "ea app", "como usar"]
+  },
+  {
+    "id": "faq-09",
+    "type": "faq",
+    "title": "Minha chave apresentou erro de Código Inválido ou Já Utilizado. O que fazer?",
+    "content": "Código Inválido: verifique se não copiou espaços em branco e se está ativando na plataforma correta. Código Já Utilizado: se tiver certeza de que digitou corretamente na plataforma certa, entre em contato com o suporte enviando um print do erro e o número do pedido.",
+    "tags": ["erro", "inválido", "já utilizado", "suporte", "ativação"]
+  },
+  {
+    "id": "faq-10",
+    "type": "faq",
+    "title": "Comprei um jogo mas meu PC não roda. Posso pedir reembolso?",
+    "content": "Recomendamos verificar os requisitos do sistema antes da compra. Por se tratar de bem digital, não realizamos reembolso quando a chave já foi visualizada ou resgatada.",
+    "tags": ["reembolso", "requisitos", "pc", "compatibilidade"]
+  },
+  {
+    "id": "faq-11",
+    "type": "faq",
+    "title": "Qual é a política de reembolso da loja?",
+    "content": "Você pode solicitar cancelamento e reembolso integral em até 7 dias corridos após a compra, desde que a chave ainda não tenha sido visualizada ou resgatada. Após a revelação ou ativação do código, não é possível revogar a chave.",
+    "tags": ["reembolso", "cancelamento", "7 dias", "política"]
+  },
+  {
+    "id": "faq-12",
+    "type": "faq",
+    "title": "Comprei para a plataforma errada. Consigo trocar?",
+    "content": "Se a chave ainda não foi visualizada ou resgatada, entre em contato com o suporte para avaliarmos cancelamento ou troca. Se a chave já foi revelada, não conseguimos realizar a substituição.",
+    "tags": ["troca", "plataforma errada", "suporte"]
+  },
+  {
+    "id": "faq-13",
+    "type": "faq",
+    "title": "Como entro em contato com o suporte?",
+    "content": "Você pode falar com o suporte pelo e-mail suporte@cubekeys.com.br ou tirar dúvidas em tempo real com o Chavinho, nosso assistente virtual no site.",
+    "tags": ["suporte", "contato", "email", "chavinho"]
+  },
+  {
+    "id": "faq-14",
+    "type": "faq",
+    "title": "Preciso criar conta para comprar?",
+    "content": "Sim. Para garantir segurança e histórico do pedido, você precisa criar uma conta e estar autenticado para finalizar compras na Cube Keys.",
+    "tags": ["conta", "cadastro", "login", "compra"]
+  }
+]
