@@ -721,6 +721,16 @@ function initLogin() {
   });
 }
 
+function isStrongPassword(password) {
+  return (
+    password.length >= 12 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
+
 function initSignup() {
   const form = document.getElementById('signup-form');
   if (!form) return;
@@ -736,13 +746,7 @@ function initSignup() {
       showToast('As senhas não conferem.', 'error');
       return;
     }
-    if (
-      password.length < 12 ||
-      !/[a-z]/.test(password) ||
-      !/[A-Z]/.test(password) ||
-      !/[0-9]/.test(password) ||
-      !/[^A-Za-z0-9]/.test(password)
-    ) {
+    if (!isStrongPassword(password)) {
       showToast('A senha deve ter no mínimo 12 caracteres, com letra maiúscula, minúscula, número e símbolo.', 'error');
       return;
     }
@@ -847,6 +851,89 @@ function initConfirm() {
       });
     });
   }
+}
+
+function initPasswordRecovery() {
+  const requestForm = document.getElementById('recovery-request-form');
+  if (!requestForm) return;
+
+  const resetForm = document.getElementById('recovery-reset-form');
+  const emailInput = document.getElementById('recovery-email');
+  const emailDisplay = document.getElementById('recovery-email-display');
+  const resendBtn = document.getElementById('recovery-resend-btn');
+
+  function getCognitoUser(email) {
+    const userPool = getCognitoPool();
+    if (!userPool) {
+      showToast('Cognito não configurado.', 'error');
+      return null;
+    }
+    return new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+  }
+
+  function requestCode(email) {
+    const cognitoUser = getCognitoUser(email);
+    if (!cognitoUser) return;
+
+    cognitoUser.forgotPassword({
+      onFailure: (err) => {
+        console.error(err);
+        showToast(err.message || 'Falha ao enviar o código de recuperação.', 'error');
+      },
+      inputVerificationCode: () => {
+        emailDisplay.textContent = email;
+        requestForm.style.display = 'none';
+        resetForm.style.display = 'block';
+        showToast('Enviamos um código de recuperação para o seu e-mail.');
+      },
+    });
+  }
+
+  requestForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = emailInput.value.trim();
+    if (email) requestCode(email);
+  });
+
+  if (resendBtn) {
+    resendBtn.addEventListener('click', () => {
+      const email = emailInput.value.trim();
+      if (email) requestCode(email);
+    });
+  }
+
+  resetForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = emailInput.value.trim();
+    const code = document.getElementById('recovery-code').value.trim();
+    const password = document.getElementById('recovery-password').value;
+    const password2 = document.getElementById('recovery-password2').value;
+
+    if (password !== password2) {
+      showToast('As senhas não conferem.', 'error');
+      return;
+    }
+    if (!isStrongPassword(password)) {
+      showToast('A senha deve ter no mínimo 12 caracteres, com letra maiúscula, minúscula, número e símbolo.', 'error');
+      return;
+    }
+
+    const cognitoUser = getCognitoUser(email);
+    if (!cognitoUser) return;
+
+    cognitoUser.confirmPassword(code, password, {
+      onSuccess: () => {
+        showToast('Senha redefinida com sucesso! Faça login.');
+        setTimeout(() => {
+          window.location.href = 'login.html';
+        }, 1500);
+      },
+      onFailure: (err) => {
+        console.error(err);
+        showToast(err.message || 'Falha ao redefinir a senha.', 'error');
+      },
+    });
+  });
 }
 
 function initPasswordToggles() {
@@ -1014,5 +1101,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initLogin();
   initSignup();
   initConfirm();
+  initPasswordRecovery();
   initPasswordToggles();
 });

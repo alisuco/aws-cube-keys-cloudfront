@@ -490,16 +490,39 @@ export class InfraStack extends cdk.Stack {
     });
 
     // ----- Processador -----
-    const processorFn = new lambda.Function(this, 'ProcessorFunction', {
+    // Identidade verificada no SES usada como From; destinatarios sao os e-mails
+    // dos compradores gravados no pedido a partir do token do Cognito.
+    // Pode ser trocada com -c senderEmail=... apos verificar outra identidade.
+    const senderEmail = (this.node.tryGetContext('senderEmail') as string | undefined)
+      ?? 'alison.csilva@fellowship.aircompany.ai';
+    const processorFn = new nodejs.NodejsFunction(this, 'ProcessorFunction', {
       runtime: lambda.Runtime.NODEJS_24_X,
-      handler: 'index.handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, 'lambdas', 'processor')),
+      entry: path.join(__dirname, 'lambdas', 'processor', 'index.js'),
+      handler: 'handler',
+      bundling: {
+        minify: false,
+        sourceMap: false,
+        target: 'node24',
+        // Empacota @aws-sdk/client-ses no asset em vez de depender do SDK do runtime.
+        externalModules: [],
+      },
       environment: {
         ORDERS_TABLE: ordersTable.tableName,
+        SENDER_EMAIL: senderEmail,
       },
       timeout: cdk.Duration.seconds(20),
     });
     ordersTable.grantReadWriteData(processorFn);
+    // No SES, o recurso da acao SendEmail e a identidade do remetente (From),
+    // sem restricao de destinatario: a conta em producao envia a qualquer comprador.
+    processorFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ses:SendEmail'],
+        resources: [
+          `arn:aws:ses:${this.region}:${this.account}:identity/${senderEmail}`,
+        ],
+      }),
+    );
 
     // DLQ para eventos OrderCreated que falharem após retentativas.
     const orderEventsDlq = new sqs.Queue(this, 'OrderEventsDLQ', {

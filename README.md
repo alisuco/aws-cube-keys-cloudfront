@@ -15,7 +15,8 @@ Projeto de referência de e-commerce serverless na AWS: vitrine estática no **C
 
 - **Frontend:** HTML/CSS/JS estático servido por S3 privado + CloudFront (OAC).
 - **Backend:** API Gateway HTTP + Lambdas + DynamoDB + EventBridge.
-- **Auth:** Cognito User Pool (cadastro, confirmação por e-mail, login).
+- **Auth:** Cognito User Pool (cadastro, confirmação por e-mail, login e recuperação de senha).
+- **Entrega de chaves:** `ProcessorFunction` envia as chaves por Amazon SES ao e-mail autenticado do comprador (com fallback no resumo do pedido).
 - **IA (Desafio 2):** Bedrock Knowledge Base (S3 Vectors) para recuperação semântica e Nova Lite para geração no chat, com Bedrock Guardrails.
 
 ## Arquitetura e Componentes

@@ -157,12 +157,19 @@ describe('InfraStack — processador', () => {
     });
   });
 
-  test('processor atualiza pedidos sem permissao SES', () => {
+  test('processor tem permissao SES restrita ao remetente verificado', () => {
     const policies = template.findResources('AWS::IAM::Policy');
-    const hasSesSendEmail = Object.values(policies).some((policy: any) =>
-      JSON.stringify(policy).includes('ses:SendEmail'),
+    const sesStatements = Object.values(policies)
+      .flatMap((policy: any) => policy.Properties.PolicyDocument.Statement)
+      .filter((stmt: any) => String(stmt.Action).includes('ses:SendEmail'));
+    expect(sesStatements).toHaveLength(1);
+    expect(JSON.stringify(sesStatements[0].Resource)).toContain(
+      'arn:aws:ses:',
     );
-    expect(hasSesSendEmail).toBe(false);
+    expect(JSON.stringify(sesStatements[0].Resource)).toContain(
+      ':identity/alison.csilva@fellowship.aircompany.ai',
+    );
+    expect(sesStatements[0].Condition).toBeUndefined();
   });
 });
 

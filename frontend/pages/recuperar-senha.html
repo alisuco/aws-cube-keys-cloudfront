@@ -1,0 +1,92 @@
+<!-- ============================================================= -->
+<!-- Cube Keys — Página de Recuperação de Senha                    -->
+<!-- ============================================================= -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recuperar Senha — Cube Keys</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <!-- Amazon Cognito Identity SDK via jsDelivr CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6.3.22/dist/amazon-cognito-identity.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="container header-container">
+      <a href="../index.html" class="logo">
+        <h1>Cube <span>Keys</span></h1>
+      </a>
+      <nav class="nav">
+        <a href="../index.html">Loja</a>
+        <a href="carrinho.html" class="nav-cart"><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Carrinho <span id="cart-count">0</span></a>
+        <a href="como-fiz.html">Como Fiz</a>
+        <a href="#" id="auth-nav-link">Entrar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <div class="checkout-container" style="max-width: 480px; margin: 40px auto;">
+      <div class="checkout-form-card" style="background: var(--card-bg); padding: 30px; border-radius: 12px; border: 1px solid #334155;">
+        <h2 style="margin-bottom: 10px; color: var(--accent-color);">Recuperar Senha</h2>
+        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px;">
+          Informe seu e-mail para receber um código de recuperação.
+        </p>
+
+        <form id="recovery-request-form">
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label for="recovery-email">E-mail cadastrado</label>
+            <input type="email" id="recovery-email" required placeholder="seu@email.com">
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Enviar código</button>
+        </form>
+
+        <form id="recovery-reset-form" style="display: none;">
+          <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 16px;">
+            Digite o código enviado para <strong id="recovery-email-display"></strong> e escolha uma nova senha.
+          </p>
+          <div class="form-group">
+            <label for="recovery-code">Código de Verificação</label>
+            <input type="text" id="recovery-code" required placeholder="Ex: 123456" style="font-size: 1.1rem; letter-spacing: 2px;">
+          </div>
+          <div class="form-group">
+            <label for="recovery-password">Nova Senha</label>
+            <div class="password-wrapper">
+              <input type="password" id="recovery-password" required minlength="12" placeholder="Sua nova senha">
+              <button type="button" class="password-toggle" data-target="recovery-password" title="Mostrar/Ocultar senha" aria-label="Mostrar senha"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+            </div>
+            <small style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 0.8rem;">Mínimo de 12 caracteres, com letra maiúscula, minúscula, número e símbolo.</small>
+          </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label for="recovery-password2">Confirmar Nova Senha</label>
+            <div class="password-wrapper">
+              <input type="password" id="recovery-password2" required minlength="12" placeholder="Repita a nova senha">
+              <button type="button" class="password-toggle" data-target="recovery-password2" title="Mostrar/Ocultar senha" aria-label="Mostrar senha"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Redefinir Senha</button>
+          <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">
+            Não recebeu o código? <button id="recovery-resend-btn" type="button" style="background: none; border: none; color: var(--accent-color); cursor: pointer; font-size: inherit; text-decoration: underline; padding: 0;">Reenviar código</button>
+          </p>
+        </form>
+
+        <p style="text-align: center; color: var(--text-muted); font-size: 0.95rem; margin: 0;">
+          Lembrou da senha? <a href="login.html" style="color: var(--accent-color); text-decoration: none;">Entrar</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-container">
+      <p>&copy; 2026 Cube Keys. Servido via Amazon CloudFront e S3.</p>
+    </div>
+  </footer>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/app.js"></script>
+</body>
+</html>
