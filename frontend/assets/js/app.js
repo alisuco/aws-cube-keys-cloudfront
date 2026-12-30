@@ -855,12 +855,16 @@ function initConfirm() {
 
 function initPasswordRecovery() {
   const requestForm = document.getElementById('recovery-request-form');
-  if (!requestForm) return;
-
   const resetForm = document.getElementById('recovery-reset-form');
+  if (!requestForm || !resetForm) return;
+
   const emailInput = document.getElementById('recovery-email');
   const emailDisplay = document.getElementById('recovery-email-display');
   const resendBtn = document.getElementById('recovery-resend-btn');
+  const sendBtn = document.getElementById('recovery-send-btn');
+  const jsHint = document.getElementById('recovery-js-hint');
+  if (sendBtn) sendBtn.disabled = false;
+  if (jsHint) jsHint.style.display = 'none';
 
   function getCognitoUser(email) {
     const userPool = getCognitoPool();
@@ -884,7 +888,7 @@ function initPasswordRecovery() {
         emailDisplay.textContent = email;
         requestForm.style.display = 'none';
         resetForm.style.display = 'block';
-        showToast('Enviamos um código de recuperação para o seu e-mail.');
+        showToast('Se o e-mail estiver cadastrado, você receberá um código de recuperação.');
       },
     });
   }

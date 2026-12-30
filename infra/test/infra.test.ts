@@ -347,6 +347,22 @@ describe('CloudFrontStack — front estatico', () => {
     template.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
   });
 
+  test('forca revalidacao de HTML/JS no navegador via Cache-Control', () => {
+    const policies = template.findResources('AWS::CloudFront::ResponseHeadersPolicy');
+    const values = Object.values(policies).flatMap((p: any) =>
+      (p.Properties?.ResponseHeadersPolicyConfig?.CustomHeadersConfig?.Items || []).map(
+        (h: any) => `${h.Header}:${h.Value}`,
+      ),
+    );
+    expect(values).toContain('Cache-Control:no-cache, must-revalidate');
+
+    const dist: any = Object.values(
+      template.findResources('AWS::CloudFront::Distribution'),
+    )[0];
+    const policyId = dist.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId;
+    expect(policyId).toBeDefined();
+  });
+
   test('define index.html como objeto raiz', () => {
     template.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({

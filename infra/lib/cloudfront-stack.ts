@@ -36,6 +36,16 @@ export class CloudFrontStack extends cdk.Stack {
       protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
     });
 
+    // Forca o navegador a revalidar HTML/JS no CloudFront apos cada deploy,
+    // evitando que uma versao antiga de app.js permaneca cacheada no cliente.
+    const revalidateHeaders = new cloudfront.ResponseHeadersPolicy(this, 'RevalidateSiteAssets', {
+      customHeadersBehavior: {
+        customHeaders: [
+          { header: 'Cache-Control', value: 'no-cache, must-revalidate', override: true },
+        ],
+      },
+    });
+
     const distribution = new cloudfront.Distribution(this, 'SiteDistribution', {
       defaultRootObject: 'index.html',
       comment: 'Cube Keys - versao CloudFront (fork)',
@@ -43,6 +53,7 @@ export class CloudFrontStack extends cdk.Stack {
         origin: siteOrigin,
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+        responseHeadersPolicy: revalidateHeaders,
       },
       additionalBehaviors: {
         '/api/*': {

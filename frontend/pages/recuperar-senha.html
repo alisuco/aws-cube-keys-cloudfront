@@ -36,15 +36,18 @@
           Informe seu e-mail para receber um código de recuperação.
         </p>
 
-        <form id="recovery-request-form">
+        <form id="recovery-request-form" onsubmit="return false;">
           <div class="form-group" style="margin-bottom: 20px;">
             <label for="recovery-email">E-mail cadastrado</label>
             <input type="email" id="recovery-email" required placeholder="seu@email.com">
           </div>
-          <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Enviar código</button>
+          <button type="submit" id="recovery-send-btn" class="btn-primary" disabled style="width: 100%; padding: 12px; margin-bottom: 15px; cursor: pointer;">Enviar código</button>
+          <p id="recovery-js-hint" style="text-align: center; color: var(--text-muted); font-size: 0.85rem; margin: -6px 0 15px;">
+            Formulário carregando… se não habilitar, atualize a página (Ctrl+F5).
+          </p>
         </form>
 
-        <form id="recovery-reset-form" style="display: none;">
+        <form id="recovery-reset-form" style="display: none;" onsubmit="return false;">
           <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 16px;">
             Digite o código enviado para <strong id="recovery-email-display"></strong> e escolha uma nova senha.
           </p>
